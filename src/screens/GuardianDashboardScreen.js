@@ -1,5 +1,15 @@
 // src/screens/GuardianDashboardScreen.js
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 
 export default function GuardianDashboardScreen({ navigation }) {
@@ -11,45 +21,339 @@ export default function GuardianDashboardScreen({ navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20 }}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Guardian Dashboard</Text>
-        <TouchableOpacity onPress={handleLogout}>
-          <Text style={styles.logout}>Logout</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8F8FC" />
+
+      {/* ── Top Bar ── */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.topBarIcon}
+          onPress={handleLogout}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="log-out-outline" size={24} color="#1B1B3A" />
+        </TouchableOpacity>
+        <Text style={styles.topBarTitle}>Guardian Dashboard</Text>
+        <TouchableOpacity
+          style={styles.topBarIcon}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Ionicons name="notifications-outline" size={24} color="#1B1B3A" />
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.welcome}>Welcome, {profile?.full_name || 'Guardian'}</Text>
-
-      <View style={styles.statusCard}>
-        <Text style={styles.statusLabel}>Linked User Status</Text>
-        <View style={styles.statusRow}>
-          <View style={styles.dot} />
-          <Text style={styles.statusValue}>Online</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={styles.trackCard}
-        onPress={() => navigation.navigate('LiveTracking')}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
       >
-        <Text style={styles.trackText}>View Live Tracking</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        {/* ── User Status Card ── */}
+        <View style={styles.statusCard}>
+          <View style={styles.statusCardContent}>
+            <View style={styles.statusTextArea}>
+              <Text style={styles.statusLabel}>User Status</Text>
+              <Text style={styles.userName}>
+                {profile?.full_name || 'Guardian'}
+              </Text>
+              <View style={styles.statusRow}>
+                <View style={styles.onlineDot} />
+                <Text style={styles.statusValue}>Online</Text>
+              </View>
+            </View>
+            <View style={styles.avatarCircle}>
+              <Ionicons name="person" size={30} color="#1B8A5A" />
+            </View>
+          </View>
+        </View>
+
+        {/* ── Live Location Card ── */}
+        <TouchableOpacity
+          style={styles.liveLocationCard}
+          onPress={() => navigation.navigate('LiveTracking')}
+          activeOpacity={0.75}
+        >
+          <View style={styles.liveLocationContent}>
+            <View style={styles.liveLocationTextArea}>
+              <Text style={styles.liveLocationTitle}>Live Location</Text>
+              <Text style={styles.liveLocationLink}>See on Map</Text>
+            </View>
+            <View style={styles.locationPinCircle}>
+              <Ionicons name="location" size={26} color="#1B8A5A" />
+            </View>
+          </View>
+        </TouchableOpacity>
+
+        {/* ── Info Cards Row ── */}
+        <View style={styles.infoRow}>
+          <View style={styles.infoCard}>
+            <Text style={styles.infoLabel}>Battery</Text>
+            <View style={styles.infoValueRow}>
+              <View style={[styles.infoIconCircle, { backgroundColor: '#E8F5E9' }]}>
+                <Ionicons name="battery-half-outline" size={16} color="#2E7D32" />
+              </View>
+              <Text style={styles.infoValue}>
+                {profile?.battery_level ?? 80}%
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.infoCard}>
+            <Text style={styles.infoLabel}>Last Update</Text>
+            <Text style={styles.infoValue}>1 min ago</Text>
+          </View>
+        </View>
+
+        {/* ── Quick Actions ── */}
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <View style={styles.actionsRow}>
+          <TouchableOpacity
+            style={styles.actionCard}
+            onPress={() => navigation.navigate('LiveTracking')}
+            activeOpacity={0.75}
+          >
+            <View style={[styles.actionIconCircle, { backgroundColor: '#E8F5E9' }]}>
+              <Ionicons name="time-outline" size={26} color="#1B8A5A" />
+            </View>
+            <Text style={styles.actionText}>Location History</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.75}
+          >
+            <View style={[styles.actionIconCircle, { backgroundColor: '#E8F5E9' }]}>
+              <Ionicons name="alert-circle-outline" size={26} color="#1B8A5A" />
+            </View>
+            <Text style={styles.actionText}>SOS Alerts</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#1B1B3A' },
-  logout: { color: '#E74C3C', fontWeight: '600' },
-  welcome: { fontSize: 16, color: '#555555', marginBottom: 20 },
-  statusCard: { backgroundColor: '#1B8A5A', borderRadius: 14, padding: 16, marginBottom: 16 },
-  statusLabel: { color: '#D5F5E3', fontSize: 13, marginBottom: 6 },
-  statusRow: { flexDirection: 'row', alignItems: 'center' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#4ADE80', marginRight: 8 },
-  statusValue: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  trackCard: { backgroundColor: '#EAF7EF', borderRadius: 12, padding: 18, alignItems: 'center' },
-  trackText: { color: '#1B8A5A', fontWeight: '600' },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F8F8FC',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
+
+  /* ── Top Bar ── */
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  topBarIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+  },
+  topBarTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1B1B3A',
+  },
+
+  /* ── Scroll ── */
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+  },
+
+  /* ── User Status Card ── */
+  statusCard: {
+    backgroundColor: '#1B8A5A',
+    borderRadius: 20,
+    padding: 22,
+    marginBottom: 14,
+    elevation: 4,
+    shadowColor: '#1B8A5A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+  },
+  statusCardContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  statusTextArea: {
+    flex: 1,
+  },
+  statusLabel: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 13,
+    marginBottom: 4,
+  },
+  userName: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    fontWeight: 'bold',
+    marginBottom: 6,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  onlineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#4ADE80',
+    marginRight: 8,
+  },
+  statusValue: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  avatarCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 16,
+    elevation: 2,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+
+  /* ── Live Location Card ── */
+  liveLocationCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 20,
+    marginBottom: 14,
+    elevation: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+  },
+  liveLocationContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  liveLocationTextArea: {
+    flex: 1,
+  },
+  liveLocationTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1B1B3A',
+    marginBottom: 4,
+  },
+  liveLocationLink: {
+    fontSize: 14,
+    color: '#1B8A5A',
+    fontWeight: '600',
+  },
+  locationPinCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#E8F5E9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 12,
+  },
+
+  /* ── Info Cards ── */
+  infoRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 24,
+  },
+  infoCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    elevation: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+  },
+  infoLabel: {
+    color: '#999999',
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  infoValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  infoIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  infoValue: {
+    color: '#1B1B3A',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+
+  /* ── Quick Actions ── */
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#1B1B3A',
+    marginBottom: 14,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  actionCard: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 22,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    elevation: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+  },
+  actionIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  actionText: {
+    color: '#1B1B3A',
+    fontWeight: '600',
+    fontSize: 13,
+  },
 });

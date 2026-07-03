@@ -5,12 +5,15 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  SafeAreaView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 
 const LEAFLET_HTML = `
@@ -85,6 +88,13 @@ const LEAFLET_HTML = `
 </body>
 </html>
 `;
+
+// Recent places data (static for UI display)
+const RECENT_PLACES = [
+  { id: '1', name: 'Home', distance: '2.5 km', icon: 'home' },
+  { id: '2', name: 'Work', distance: '5.8 km', icon: 'briefcase' },
+  { id: '3', name: 'Hospital', distance: '3.2 km', icon: 'medkit' },
+];
 
 export default function NavigationScreen({ navigation }) {
   const webviewRef = useRef(null);
@@ -232,173 +242,357 @@ export default function NavigationScreen({ navigation }) {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backText}>{'‹ Back'}</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Navigation</Text>
-        <View style={{ width: 50 }} />
-      </View>
-
-      <View style={styles.searchBarWrap}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search destination..."
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={handleSearch}
-          returnKeyType="search"
-        />
-        <TouchableOpacity style={styles.searchButton} onPress={handleSearch} disabled={searching}>
-          {searching ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
-          ) : (
-            <Text style={styles.searchButtonText}>Go</Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {results.length > 0 && (
-        <FlatList
-          style={styles.resultsList}
-          data={results}
-          keyExtractor={(item, index) => `${item.place_id || index}`}
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              style={styles.resultItem}
-              onPress={() => handleSelectResult(item)}
-            >
-              <Text style={styles.resultText} numberOfLines={2}>
-                {item.display_name}
-              </Text>
-            </TouchableOpacity>
-          )}
-        />
-      )}
-
-      <View style={styles.mapWrap}>
-        <WebView
-          ref={webviewRef}
-          originWhitelist={['*']}
-          source={{ html: LEAFLET_HTML }}
-          style={styles.map}
-          onMessage={handleWebViewMessage}
-          javaScriptEnabled
-          domStorageEnabled
-        />
-        {!mapReady && (
-          <View style={styles.mapLoadingOverlay}>
-            <ActivityIndicator color="#6B4EFF" size="large" />
-          </View>
-        )}
-        {routing && (
-          <View style={styles.mapLoadingOverlay}>
-            <ActivityIndicator color="#6B4EFF" size="large" />
-            <Text style={styles.routingText}>Calculating route...</Text>
-          </View>
-        )}
-      </View>
-
-      {routeInfo && (
-        <View style={styles.routeInfoBar}>
-          <View>
-            <Text style={styles.routeInfoLabel}>Distance</Text>
-            <Text style={styles.routeInfoValue}>{routeInfo.distanceKm} km</Text>
-          </View>
-          <View>
-            <Text style={styles.routeInfoLabel}>Est. Time</Text>
-            <Text style={styles.routeInfoValue}>{routeInfo.durationMin} min</Text>
-          </View>
-          <TouchableOpacity style={styles.clearButton} onPress={handleClearRoute}>
-            <Text style={styles.clearButtonText}>Clear</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {/* ── Top Bar ── */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Ionicons name="arrow-back" size={24} color="#1B1B3A" />
           </TouchableOpacity>
+          <Text style={styles.headerTitle}>Navigation</Text>
+          <View style={styles.headerSpacer} />
         </View>
-      )}
-    </KeyboardAvoidingView>
+
+        {/* ── Map Area ── */}
+        <View style={styles.mapWrap}>
+          <WebView
+            ref={webviewRef}
+            originWhitelist={['*']}
+            source={{ html: LEAFLET_HTML }}
+            style={styles.map}
+            onMessage={handleWebViewMessage}
+            javaScriptEnabled
+            domStorageEnabled
+          />
+          {!mapReady && (
+            <View style={styles.mapLoadingOverlay}>
+              <ActivityIndicator color="#6B4EFF" size="large" />
+            </View>
+          )}
+          {routing && (
+            <View style={styles.mapLoadingOverlay}>
+              <ActivityIndicator color="#6B4EFF" size="large" />
+              <Text style={styles.routingText}>Calculating route...</Text>
+            </View>
+          )}
+        </View>
+
+        {/* ── Bottom Panel ── */}
+        <View style={styles.bottomPanel}>
+          {/* Route Info (shown after route is calculated) */}
+          {routeInfo && (
+            <View style={styles.routeInfoBar}>
+              <View style={styles.routeInfoItem}>
+                <Ionicons name="speedometer-outline" size={18} color="#6B4EFF" />
+                <View style={styles.routeInfoTextGroup}>
+                  <Text style={styles.routeInfoLabel}>Distance</Text>
+                  <Text style={styles.routeInfoValue}>{routeInfo.distanceKm} km</Text>
+                </View>
+              </View>
+              <View style={styles.routeInfoDivider} />
+              <View style={styles.routeInfoItem}>
+                <Ionicons name="time-outline" size={18} color="#6B4EFF" />
+                <View style={styles.routeInfoTextGroup}>
+                  <Text style={styles.routeInfoLabel}>Est. Time</Text>
+                  <Text style={styles.routeInfoValue}>{routeInfo.durationMin} min</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.clearButton}
+                onPress={handleClearRoute}
+                activeOpacity={0.75}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Ionicons name="close-circle" size={22} color="#E74C3C" />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Set Destination */}
+          <Text style={styles.sectionTitle}>Set Destination</Text>
+
+          {/* Search Bar */}
+          <View style={styles.searchBarWrap}>
+            <Ionicons name="search-outline" size={20} color="#AAAAAA" style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search destination"
+              placeholderTextColor="#BBBBBB"
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={handleSearch}
+              returnKeyType="search"
+            />
+            {searching ? (
+              <ActivityIndicator color="#6B4EFF" size="small" style={styles.searchLoader} />
+            ) : (
+              query.length > 0 && (
+                <TouchableOpacity
+                  onPress={handleSearch}
+                  style={styles.searchGoButton}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Ionicons name="arrow-forward-circle" size={28} color="#6B4EFF" />
+                </TouchableOpacity>
+              )
+            )}
+          </View>
+
+          {/* Search Results Dropdown */}
+          {results.length > 0 && (
+            <FlatList
+              style={styles.resultsList}
+              data={results}
+              keyExtractor={(item, index) => `${item.place_id || index}`}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={styles.resultItem}
+                  onPress={() => handleSelectResult(item)}
+                  activeOpacity={0.6}
+                >
+                  <Ionicons name="location-outline" size={18} color="#6B4EFF" style={styles.resultIcon} />
+                  <Text style={styles.resultText} numberOfLines={2}>
+                    {item.display_name}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            />
+          )}
+
+          {/* Recent Places */}
+          {results.length === 0 && !routeInfo && (
+            <View style={styles.recentSection}>
+              <Text style={styles.recentTitle}>Recent Places</Text>
+              {RECENT_PLACES.map((place, index) => (
+                <View
+                  key={place.id}
+                  style={[
+                    styles.recentItem,
+                    index < RECENT_PLACES.length - 1 && styles.recentItemBorder,
+                  ]}
+                >
+                  <View style={styles.recentIconCircle}>
+                    <Ionicons name={place.icon} size={18} color="#6B4EFF" />
+                  </View>
+                  <Text style={styles.recentName}>{place.name}</Text>
+                  <Text style={styles.recentDistance}>{place.distance}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: '#F8F8FC',
+  },
+
+  /* ── Header ── */
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 12,
-  },
-  backText: { color: '#6B4EFF', fontSize: 15, fontWeight: '600', width: 50 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1B1B3A' },
-  searchBarWrap: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  searchInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-    marginRight: 8,
-  },
-  searchButton: {
-    backgroundColor: '#6B4EFF',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  searchButtonText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
-  resultsList: {
-    maxHeight: 180,
-    marginHorizontal: 16,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 10,
-    marginBottom: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     backgroundColor: '#FFFFFF',
   },
-  resultItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+  backButton: {
+    paddingVertical: 4,
+    paddingRight: 12,
   },
-  resultText: { fontSize: 13, color: '#1B1B3A' },
-  mapWrap: { flex: 1, marginHorizontal: 16, borderRadius: 12, overflow: 'hidden', marginBottom: 12 },
-  map: { flex: 1 },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1B1B3A',
+  },
+  headerSpacer: {
+    width: 36,
+  },
+
+  /* ── Map ── */
+  mapWrap: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  map: {
+    flex: 1,
+  },
   mapLoadingOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255,255,255,0.85)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  routingText: { marginTop: 10, color: '#6B4EFF', fontWeight: '600' },
+  routingText: {
+    marginTop: 10,
+    color: '#6B4EFF',
+    fontWeight: '600',
+  },
+
+  /* ── Bottom Panel ── */
+  bottomPanel: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: Platform.OS === 'ios' ? 16 : 20,
+    marginTop: -16,
+    elevation: 8,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+  },
+
+  /* ── Route Info ── */
   routeInfoBar: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
     alignItems: 'center',
     backgroundColor: '#F5F5FA',
-    marginHorizontal: 16,
-    marginBottom: 20,
-    borderRadius: 12,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginBottom: 18,
+  },
+  routeInfoItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  routeInfoTextGroup: {
+    marginLeft: 8,
+  },
+  routeInfoDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#E0E0E0',
+    marginHorizontal: 8,
+  },
+  routeInfoLabel: {
+    color: '#999999',
+    fontSize: 11,
+    marginBottom: 1,
+  },
+  routeInfoValue: {
+    color: '#1B1B3A',
+    fontSize: 15,
+    fontWeight: 'bold',
+  },
+  clearButton: {
+    padding: 4,
+    marginLeft: 8,
+  },
+
+  /* ── Search ── */
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#1B1B3A',
+    marginBottom: 14,
+  },
+  searchBarWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#EEEEEE',
+    paddingBottom: 10,
+    marginBottom: 4,
+  },
+  searchIcon: {
+    marginRight: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#333333',
+    paddingVertical: 4,
+  },
+  searchLoader: {
+    marginLeft: 8,
+  },
+  searchGoButton: {
+    marginLeft: 8,
+  },
+
+  /* ── Results ── */
+  resultsList: {
+    maxHeight: 180,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  resultItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
+  },
+  resultIcon: {
+    marginRight: 12,
+  },
+  resultText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#333333',
+    lineHeight: 20,
+  },
+
+  /* ── Recent Places ── */
+  recentSection: {
+    marginTop: 18,
+  },
+  recentTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#1B1B3A',
+    marginBottom: 12,
+  },
+  recentItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 14,
   },
-  routeInfoLabel: { color: '#888888', fontSize: 12, marginBottom: 2 },
-  routeInfoValue: { color: '#1B1B3A', fontSize: 16, fontWeight: 'bold' },
-  clearButton: {
-    backgroundColor: '#FFE5E5',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+  recentItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F3F3',
   },
-  clearButtonText: { color: '#E74C3C', fontWeight: '600', fontSize: 13 },
+  recentIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F0EEFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  recentName: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1B1B3A',
+  },
+  recentDistance: {
+    fontSize: 14,
+    color: '#999999',
+  },
 });

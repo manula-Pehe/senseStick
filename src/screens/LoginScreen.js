@@ -2,12 +2,18 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
 
@@ -18,6 +24,10 @@ export default function LoginScreen({ navigation, route }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [secureEntry, setSecureEntry] = useState(true);
+
+  const isGuardian = role === 'guardian';
+  const accentColor = isGuardian ? '#1B8A5A' : '#6B4EFF';
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -58,75 +68,232 @@ export default function LoginScreen({ navigation, route }) {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.heading}>
-        {role === 'user' ? 'User Login' : 'Guardian Login'}
-      </Text>
-      <Text style={styles.subtext}>Login to continue</Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-      />
-
-      <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-        <Text style={styles.forgotText}>Forgot Password?</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.button, role === 'guardian' && styles.buttonGuardian]}
-        onPress={handleLogin}
-        disabled={loading}
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {loading ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.buttonText}>Login</Text>
-        )}
-      </TouchableOpacity>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          {/* Back Button */}
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.navigate('RoleSelect')}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Ionicons name="arrow-back" size={24} color="#1B1B3A" />
+          </TouchableOpacity>
 
-      <TouchableOpacity onPress={() => navigation.navigate('Register', { role })}>
-        <Text style={styles.linkText}>
-          Don't have an account? <Text style={styles.linkBold}>Register</Text>
-        </Text>
-      </TouchableOpacity>
-    </View>
+          {/* Header Section */}
+          <View style={styles.headerSection}>
+            <Text style={[styles.heading, { color: accentColor }]}>
+              {isGuardian ? 'Guardian Login' : 'User Login'}
+            </Text>
+            <Text style={styles.subtext}>Login to continue</Text>
+
+            {/* Avatar Circle */}
+            <View style={[styles.avatarCircle, { backgroundColor: accentColor }]}>
+              <Ionicons
+                name={isGuardian ? 'people' : 'person'}
+                size={36}
+                color="#FFFFFF"
+              />
+            </View>
+          </View>
+
+          {/* Form Section */}
+          <View style={styles.formSection}>
+            {/* Email Input */}
+            <View style={styles.inputContainer}>
+              <Ionicons name="mail-outline" size={20} color="#AAAAAA" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Email"
+                placeholderTextColor="#BBBBBB"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                returnKeyType="next"
+              />
+            </View>
+
+            {/* Password Input */}
+            <View style={styles.inputContainer}>
+              <Ionicons name="lock-closed-outline" size={20} color="#AAAAAA" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                placeholderTextColor="#BBBBBB"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={secureEntry}
+                returnKeyType="done"
+                onSubmitEditing={handleLogin}
+              />
+              <TouchableOpacity
+                onPress={() => setSecureEntry(!secureEntry)}
+                style={styles.eyeButton}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons
+                  name={secureEntry ? 'eye-outline' : 'eye-off-outline'}
+                  size={20}
+                  color="#AAAAAA"
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* Forgot Password */}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ForgotPassword')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text style={styles.forgotText}>Forgot Password?</Text>
+            </TouchableOpacity>
+
+            {/* Login Button */}
+            <TouchableOpacity
+              style={[
+                styles.button,
+                { backgroundColor: accentColor },
+                loading && styles.buttonDisabled,
+              ]}
+              onPress={handleLogin}
+              disabled={loading}
+              activeOpacity={0.85}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>Login</Text>
+              )}
+            </TouchableOpacity>
+
+            {/* Register Link */}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Register', { role })}
+              style={styles.registerLink}
+              hitSlop={{ top: 8, bottom: 8 }}
+            >
+              <Text style={styles.linkText}>
+                Don't have an account?{' '}
+                <Text style={[styles.linkBold, { color: accentColor }]}>Register</Text>
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF', justifyContent: 'center', paddingHorizontal: 24 },
-  heading: { fontSize: 22, fontWeight: 'bold', color: '#1B1B3A', textAlign: 'center', marginBottom: 4 },
-  subtext: { fontSize: 14, color: '#777777', textAlign: 'center', marginBottom: 28 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 14,
-    fontSize: 15,
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
-  forgotText: { textAlign: 'right', color: '#6B4EFF', marginBottom: 20, fontSize: 13 },
+  keyboardView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 28,
+    paddingTop: 16,
+    paddingBottom: 32,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    paddingRight: 16,
+    marginBottom: 12,
+  },
+  headerSection: {
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  heading: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  subtext: {
+    fontSize: 14,
+    color: '#999999',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  avatarCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+  },
+  formSection: {
+    flex: 1,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#EEEEEE',
+    marginBottom: 24,
+    paddingBottom: 10,
+  },
+  inputIcon: {
+    marginRight: 14,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: '#333333',
+    paddingVertical: 4,
+  },
+  eyeButton: {
+    padding: 6,
+  },
+  forgotText: {
+    textAlign: 'center',
+    color: '#999999',
+    marginBottom: 32,
+    fontSize: 14,
+  },
   button: {
-    backgroundColor: '#6B4EFF',
-    borderRadius: 10,
-    paddingVertical: 14,
+    borderRadius: 14,
+    paddingVertical: 16,
     alignItems: 'center',
   },
-  buttonGuardian: { backgroundColor: '#1B8A5A' },
-  buttonText: { color: '#FFFFFF', fontWeight: '600', fontSize: 16 },
-  linkText: { textAlign: 'center', marginTop: 20, color: '#777777' },
-  linkBold: { color: '#6B4EFF', fontWeight: '600' },
+  buttonDisabled: {
+    opacity: 0.7,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 17,
+  },
+  registerLink: {
+    paddingVertical: 8,
+  },
+  linkText: {
+    textAlign: 'center',
+    marginTop: 20,
+    color: '#999999',
+    fontSize: 14,
+  },
+  linkBold: {
+    fontWeight: '700',
+  },
 });
