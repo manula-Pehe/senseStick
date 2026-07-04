@@ -18,8 +18,7 @@ import { supabase } from '../services/supabase';
 
 export default function GuardianDashboardScreen({ navigation }) {
   const { profile, loading } = useAuth();
-  const [connectionStatus, setConnectionStatus] = useState('connected');
-  const [linkedUserName, setLinkedUserName] = useState('User');
+  const [linkedUserProfile, setLinkedUserProfile] = useState(null);
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -29,18 +28,17 @@ export default function GuardianDashboardScreen({ navigation }) {
     const fetchLinkedUser = async () => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, full_name, connection_status')
+        .select('*')
         .eq('linked_guardian_id', profile.id)
         .maybeSingle();
       
       if (!error && data) {
-        setLinkedUserName(data.full_name || 'User');
-        setConnectionStatus(data.connection_status || 'connected');
+        setLinkedUserProfile(data);
 
         channel = supabase
           .channel('guardian-dashboard-status')
           .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${data.id}` }, (payload) => {
-            if (payload.new.connection_status) setConnectionStatus(payload.new.connection_status);
+            setLinkedUserProfile((prev) => ({ ...prev, ...payload.new }));
           })
           .subscribe();
       }
@@ -85,29 +83,29 @@ export default function GuardianDashboardScreen({ navigation }) {
         bounces={false}
       >
         {/* ── User Status Card ── */}
-        <View style={[styles.statusCard, connectionStatus === 'disconnected' && { backgroundColor: '#E74C3C', shadowColor: '#E74C3C' }]}>
+        <View style={[styles.statusCard, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C', shadowColor: '#E74C3C' }]}>
           <View style={styles.statusCardContent}>
             <View style={styles.statusTextArea}>
               <Text style={styles.statusLabel}>User Status</Text>
               <Text style={styles.userName}>
-                {linkedUserName}
+                {linkedUserProfile?.full_name || 'User'}
               </Text>
               <View style={styles.statusRow}>
-                <View style={[styles.onlineDot, connectionStatus === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
-                <Text style={styles.statusValue}>{connectionStatus === 'connected' ? 'Online' : 'Offline'}</Text>
+                <View style={[styles.onlineDot, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
+                <Text style={styles.statusValue}>{linkedUserProfile?.connection_status === 'disconnected' ? 'Offline' : 'Online'}</Text>
               </View>
             </View>
             <View style={styles.avatarCircle}>
-              <Ionicons name="person" size={30} color={connectionStatus === 'connected' ? "#1B8A5A" : "#E74C3C"} />
+              <Ionicons name="person" size={30} color={linkedUserProfile?.connection_status === 'disconnected' ? "#E74C3C" : "#1B8A5A"} />
             </View>
           </View>
         </View>
 
-        {connectionStatus === 'disconnected' && (
+        {linkedUserProfile?.connection_status === 'disconnected' && (
           <View style={styles.warningCard}>
             <Ionicons name="warning-outline" size={20} color="#E74C3C" style={{ marginRight: 8, marginTop: 2 }} />
             <Text style={styles.warningText}>
-              {linkedUserName}'s stick is currently disconnected. Location history is still available.
+              {linkedUserProfile?.full_name || 'User'}'s stick is currently disconnected. Location history is still available.
             </Text>
           </View>
         )}
@@ -134,11 +132,11 @@ export default function GuardianDashboardScreen({ navigation }) {
           <View style={styles.infoCard}>
             <Text style={styles.infoLabel}>Battery</Text>
             <View style={styles.infoValueRow}>
-              <View style={[styles.infoIconCircle, { backgroundColor: '#E8F5E9' }]}>
-                <Ionicons name="battery-half-outline" size={16} color="#2E7D32" />
+              <View style={[styles.infoIconCircle, linkedUserProfile?.connection_status === 'disconnected' ? { backgroundColor: '#F5F5F5' } : { backgroundColor: '#E8F5E9' }]}>
+                <Ionicons name={linkedUserProfile?.connection_status === 'disconnected' ? "battery-dead-outline" : "battery-half-outline"} size={16} color={linkedUserProfile?.connection_status === 'disconnected' ? "#999999" : "#2E7D32"} />
               </View>
-              <Text style={styles.infoValue}>
-                {profile?.battery_level ?? 80}%
+              <Text style={[styles.infoValue, linkedUserProfile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]}>
+                {linkedUserProfile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
               </Text>
             </View>
           </View>

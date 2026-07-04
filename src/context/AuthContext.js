@@ -49,6 +49,26 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  // Listen to Realtime updates for the current user's profile
+  useEffect(() => {
+    if (!profile?.id) return;
+
+    const channel = supabase
+      .channel(`auth-profile-${profile.id}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${profile.id}` },
+        (payload) => {
+          setProfile((prev) => ({ ...prev, ...payload.new }));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.id]);
+
   const signOut = async () => {
     await supabase.auth.signOut();
     setSession(null);

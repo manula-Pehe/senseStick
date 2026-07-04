@@ -108,7 +108,6 @@ export default function LiveTrackingScreen({ navigation }) {
   const [secondsAgo, setSecondsAgo] = useState(null);
   const [address, setAddress] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState('connected');
   const [historyLogs, setHistoryLogs] = useState([]);
 
   // Lookup linked user
@@ -117,13 +116,12 @@ export default function LiveTrackingScreen({ navigation }) {
     setLookingUpUser(true);
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, connection_status')
+      .select('*')
       .eq('linked_guardian_id', profile.id)
       .maybeSingle();
     if (error) console.log('LINKED USER LOOKUP ERROR:', error);
     setTargetUserId(data?.id || null);
     setLinkedUserProfile(data || null);
-    setConnectionStatus(data?.connection_status || 'connected');
     setLookingUpUser(false);
   };
 
@@ -179,7 +177,7 @@ export default function LiveTrackingScreen({ navigation }) {
         'postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${targetUserId}` },
         (payload) => {
-          if (payload.new.connection_status) setConnectionStatus(payload.new.connection_status);
+          setLinkedUserProfile((prev) => ({ ...prev, ...payload.new }));
         }
       )
       .on(
@@ -317,7 +315,7 @@ export default function LiveTrackingScreen({ navigation }) {
           showsVerticalScrollIndicator={false}
         >
           {/* Connection State View */}
-          {connectionStatus === 'connected' ? (
+          {linkedUserProfile?.connection_status === 'connected' ? (
             <View style={styles.mapWrap}>
               <WebView
                 ref={webviewRef}
@@ -348,15 +346,15 @@ export default function LiveTrackingScreen({ navigation }) {
           <View style={styles.infoCard}>
             {/* User row */}
             <View style={styles.userRow}>
-              <View style={[styles.avatarCircle, connectionStatus === 'disconnected' && { backgroundColor: '#F0F0F0' }]}>
-                <Ionicons name="person" size={26} color={connectionStatus === 'connected' ? '#1B8A5A' : '#999999'} />
+              <View style={[styles.avatarCircle, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#F0F0F0' }]}>
+                <Ionicons name="person" size={26} color={linkedUserProfile?.connection_status === 'connected' ? '#1B8A5A' : '#999999'} />
               </View>
               <View style={styles.userTextArea}>
                 <Text style={styles.userName}>{userName}</Text>
                 <View style={styles.statusRow}>
-                  <View style={[styles.onlineDot, connectionStatus === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
-                  <Text style={[styles.statusText, connectionStatus === 'disconnected' && { color: '#E74C3C' }]}>
-                    {connectionStatus === 'connected' ? 'Online' : 'Offline'}
+                  <View style={[styles.onlineDot, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
+                  <Text style={[styles.statusText, linkedUserProfile?.connection_status === 'disconnected' && { color: '#E74C3C' }]}>
+                    {linkedUserProfile?.connection_status === 'connected' ? 'Online' : 'Offline'}
                   </Text>
                 </View>
               </View>
@@ -364,6 +362,14 @@ export default function LiveTrackingScreen({ navigation }) {
 
             {/* Divider */}
             <View style={styles.divider} />
+
+            {/* Battery */}
+            <View style={styles.detailRow}>
+              <Ionicons name={linkedUserProfile?.connection_status === 'disconnected' ? "battery-dead-outline" : "battery-half-outline"} size={18} color={linkedUserProfile?.connection_status === 'disconnected' ? "#999999" : "#2E7D32"} style={styles.detailIcon} />
+              <Text style={styles.detailText}>
+                Battery: {linkedUserProfile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
+              </Text>
+            </View>
 
             {/* Address */}
             <View style={styles.detailRow}>
@@ -387,7 +393,7 @@ export default function LiveTrackingScreen({ navigation }) {
 
             {/* Refresh Button */}
             <TouchableOpacity
-              style={[styles.refreshButton, connectionStatus === 'disconnected' && { backgroundColor: '#999999' }]}
+              style={[styles.refreshButton, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#999999' }]}
               onPress={handleRefresh}
               disabled={refreshing}
               activeOpacity={0.8}

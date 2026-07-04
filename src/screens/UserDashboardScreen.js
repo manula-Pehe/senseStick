@@ -19,29 +19,6 @@ import useLocationSharing from '../hooks/useLocationSharing';
 
 export default function UserDashboardScreen({ navigation }) {
   const { profile, signOut, loading } = useAuth();
-  const [connectionStatus, setConnectionStatus] = useState(profile?.connection_status || 'connected');
-
-  useEffect(() => {
-    if (!profile?.id) return;
-    
-    // Fallback fetch to ensure we have the latest status
-    const fetchStatus = async () => {
-      const { data } = await supabase.from('profiles').select('connection_status').eq('id', profile.id).single();
-      if (data) setConnectionStatus(data.connection_status || 'connected');
-    };
-    fetchStatus();
-
-    const channel = supabase
-      .channel('user-dashboard-status')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${profile.id}` }, (payload) => {
-        if (payload.new.connection_status) setConnectionStatus(payload.new.connection_status);
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [profile]);
 
   // Automatically share GPS location in the background for User role
   useLocationSharing(profile);
@@ -95,26 +72,26 @@ export default function UserDashboardScreen({ navigation }) {
         </Text>
 
         {/* Stick Status Card */}
-        <View style={[styles.statusCard, connectionStatus === 'disconnected' && { backgroundColor: '#E74C3C', shadowColor: '#E74C3C' }]}>
+        <View style={[styles.statusCard, profile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C', shadowColor: '#E74C3C' }]}>
           <View style={styles.statusCardContent}>
             <View style={styles.statusTextArea}>
               <Text style={styles.statusLabel}>Stick Status</Text>
               <View style={styles.statusRow}>
-                <View style={[styles.dot, connectionStatus === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
+                <View style={[styles.dot, profile?.connection_status === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
                 <Text style={styles.statusValue}>
-                  {connectionStatus === 'connected' ? 'Connected' : 'Disconnected'}
+                  {profile?.connection_status === 'disconnected' ? 'Disconnected' : 'Connected'}
                 </Text>
               </View>
             </View>
             <View style={styles.statusIconArea}>
               <View style={styles.stickIconCircle}>
-                <Ionicons name={connectionStatus === 'connected' ? "cellular-outline" : "cloud-offline-outline"} size={32} color="#FFFFFF" />
+                <Ionicons name={profile?.connection_status === 'disconnected' ? "cloud-offline-outline" : "cellular-outline"} size={32} color="#FFFFFF" />
               </View>
             </View>
           </View>
         </View>
 
-        {connectionStatus === 'disconnected' && (
+        {profile?.connection_status === 'disconnected' && (
           <View style={styles.warningCard}>
             <Ionicons name="warning-outline" size={20} color="#E74C3C" style={{ marginRight: 8, marginTop: 2 }} />
             <Text style={styles.warningText}>
@@ -127,12 +104,14 @@ export default function UserDashboardScreen({ navigation }) {
         <View style={styles.infoRow}>
           <View style={styles.infoCard}>
             <View style={styles.infoIconRow}>
-              <View style={[styles.infoIconCircle, { backgroundColor: '#E8F5E9' }]}>
-                <Ionicons name="battery-half-outline" size={18} color="#2E7D32" />
+              <View style={[styles.infoIconCircle, profile?.connection_status === 'disconnected' ? { backgroundColor: '#F5F5F5' } : { backgroundColor: '#E8F5E9' }]}>
+                <Ionicons name={profile?.connection_status === 'disconnected' ? "battery-dead-outline" : "battery-half-outline"} size={18} color={profile?.connection_status === 'disconnected' ? "#999999" : "#2E7D32"} />
               </View>
             </View>
             <Text style={styles.infoLabel}>Battery</Text>
-            <Text style={styles.infoValue}>{profile?.battery_level ?? 80}%</Text>
+            <Text style={[styles.infoValue, profile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]}>
+              {profile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
+            </Text>
           </View>
 
           <View style={styles.infoCard}>
@@ -143,8 +122,10 @@ export default function UserDashboardScreen({ navigation }) {
             </View>
             <Text style={styles.infoLabel}>GPS</Text>
             <View style={styles.gpsActiveRow}>
-              <View style={styles.gpsDot} />
-              <Text style={styles.infoValue}>Active</Text>
+              <View style={[styles.gpsDot, profile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
+              <Text style={styles.infoValue}>
+                {profile?.connection_status === 'disconnected' ? 'Unavailable' : 'Active'}
+              </Text>
             </View>
           </View>
         </View>
@@ -154,7 +135,13 @@ export default function UserDashboardScreen({ navigation }) {
         <View style={styles.actionsRow}>
           <TouchableOpacity
             style={styles.actionCard}
-            onPress={() => navigation.navigate('Navigation')}
+            onPress={() => {
+              if (profile?.connection_status === 'disconnected') {
+                Alert.alert('Stick Disconnected', 'Please check your stick and try again.');
+              } else {
+                navigation.navigate('Navigation');
+              }
+            }}
             activeOpacity={0.75}
           >
             <View style={[styles.actionIconCircle, { backgroundColor: '#EDE7F6' }]}>
