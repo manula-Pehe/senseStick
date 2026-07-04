@@ -1,6 +1,8 @@
+// src/screens/GuardianProfileScreen.js
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Platform,
+  Alert,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -15,10 +17,14 @@ import { useEffect, useState } from 'react';
 export default function GuardianProfileScreen({ navigation }) {
   const { profile, signOut } = useAuth();
   const [linkedUserName, setLinkedUserName] = useState(null);
+  const [linkedLoading, setLinkedLoading] = useState(true);
 
   useEffect(() => {
     const fetchLinkedUser = async () => {
-      if (!profile?.id) return;
+      if (!profile?.id) {
+        setLinkedLoading(false);
+        return;
+      }
       const { data, error } = await supabase
         .from('profiles')
         .select('full_name')
@@ -27,6 +33,7 @@ export default function GuardianProfileScreen({ navigation }) {
       if (!error && data) {
         setLinkedUserName(data.full_name);
       }
+      setLinkedLoading(false);
     };
     fetchLinkedUser();
   }, [profile]);
@@ -36,53 +43,169 @@ export default function GuardianProfileScreen({ navigation }) {
     navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] });
   };
 
+  const handleComingSoon = () => {
+    Alert.alert('Coming Soon', 'This feature will be available in a future update.');
+  };
+
+  // Format created_at → "July 2026" style
+  const memberSince = (() => {
+    if (!profile?.created_at) return null;
+    try {
+      return new Date(profile.created_at).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      });
+    } catch {
+      return null;
+    }
+  })();
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8F8FC" />
 
       {/* ── Top Bar ── */}
       <View style={styles.topBar}>
-        <Text style={styles.topBarTitle}>Profile</Text>
+        <Text style={styles.topBarTitle} textBreakStrategy="simple">
+          Profile
+        </Text>
       </View>
 
-      <View style={styles.container}>
-        {/* Avatar */}
-        <View style={styles.avatarContainer}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        {/* ── Profile Hero ── */}
+        <View style={styles.heroSection}>
           <View style={styles.avatarCircle}>
-            <Ionicons name="person" size={50} color="#FFFFFF" />
+            <Ionicons name="person" size={56} color="#FFFFFF" />
           </View>
-          <Text style={styles.nameText} textBreakStrategy="simple">{profile?.full_name || 'Guardian'}</Text>
-          <Text style={styles.emailText} textBreakStrategy="simple">{profile?.email}</Text>
+          <Text style={styles.nameText} textBreakStrategy="simple">
+            {profile?.full_name || 'Guardian'}
+          </Text>
+          <Text style={styles.emailText} textBreakStrategy="simple">
+            {profile?.email || '—'}
+          </Text>
+          <View style={styles.rolePill}>
+            <Ionicons name="shield-checkmark" size={13} color="#FFFFFF" style={styles.pillIcon} />
+            <Text style={styles.rolePillText}>Guardian</Text>
+          </View>
         </View>
 
-        {/* Info Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Role:</Text>
-            <Text style={styles.infoValue}>Guardian</Text>
+        {/* ── Linked User Card ── */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconCircle}>
+              <Ionicons name="person-circle-outline" size={20} color="#1B8A5A" />
+            </View>
+            <Text style={styles.cardHeaderLabel}>Monitoring</Text>
           </View>
-          {linkedUserName || profile?.linked_guardian_id ? (
+          <View style={styles.divider} />
+          {linkedLoading ? (
+            <Text style={styles.linkedLoadingText}>Loading...</Text>
+          ) : linkedUserName ? (
+            <View style={styles.linkedUserRow}>
+              <View style={styles.linkedAvatarSmall}>
+                <Ionicons name="person" size={18} color="#1B8A5A" />
+              </View>
+              <Text style={styles.linkedUserName} textBreakStrategy="simple">
+                {linkedUserName}
+              </Text>
+              <View style={styles.linkedActivePill}>
+                <Text style={styles.linkedActivePillText}>Active</Text>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.noLinkedRow}>
+              <Ionicons name="person-add-outline" size={18} color="#BBBBBB" style={{ marginRight: 10 }} />
+              <Text style={styles.noLinkedText}>No user linked yet</Text>
+            </View>
+          )}
+        </View>
+
+        {/* ── Account Info Card ── */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconCircle}>
+              <Ionicons name="information-circle-outline" size={20} color="#1B8A5A" />
+            </View>
+            <Text style={styles.cardHeaderLabel}>Account</Text>
+          </View>
+          <View style={styles.divider} />
+
+          {/* Role row */}
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Role</Text>
+            <View style={styles.infoValueWrapper}>
+              <Text style={styles.infoValue} textBreakStrategy="simple">
+                Guardian
+              </Text>
+            </View>
+          </View>
+
+          {/* Member Since row — only shown when created_at is available */}
+          {memberSince ? (
             <>
               <View style={styles.divider} />
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel} textBreakStrategy="simple">Linked User:</Text>
-                <Text style={styles.infoValue} textBreakStrategy="simple">{linkedUserName || profile?.linked_guardian_id}</Text>
+                <Text style={styles.infoLabel}>Member Since</Text>
+                <View style={styles.infoValueWrapper}>
+                  <Text style={styles.infoValue} textBreakStrategy="simple">
+                    {memberSince}
+                  </Text>
+                </View>
               </View>
             </>
           ) : null}
         </View>
-        
-        <View style={styles.spacer} />
 
-        {/* Logout Button */}
+        {/* ── Settings / Support Card ── */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardIconCircle}>
+              <Ionicons name="settings-outline" size={20} color="#1B8A5A" />
+            </View>
+            <Text style={styles.cardHeaderLabel}>Settings</Text>
+          </View>
+          <View style={styles.divider} />
+
+          {/* Notification Preferences */}
+          <TouchableOpacity
+            style={styles.settingsRow}
+            onPress={handleComingSoon}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="notifications-outline" size={20} color="#555555" style={styles.settingsIcon} />
+            <Text style={styles.settingsLabel}>Notification Preferences</Text>
+            <Ionicons name="chevron-forward" size={18} color="#CCCCCC" />
+          </TouchableOpacity>
+
+          <View style={styles.divider} />
+
+          {/* Help & Support */}
+          <TouchableOpacity
+            style={styles.settingsRow}
+            onPress={handleComingSoon}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="help-circle-outline" size={20} color="#555555" style={styles.settingsIcon} />
+            <Text style={styles.settingsLabel}>Help &amp; Support</Text>
+            <Ionicons name="chevron-forward" size={18} color="#CCCCCC" />
+          </TouchableOpacity>
+        </View>
+
+        {/* ── Logout Button ── */}
         <TouchableOpacity
           style={styles.logoutButton}
           onPress={handleLogout}
           activeOpacity={0.8}
         >
+          <Ionicons name="log-out-outline" size={18} color="#E74C3C" style={styles.logoutIcon} />
           <Text style={styles.logoutButtonText}>Logout</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -92,46 +215,58 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8F8FC',
   },
+
+  /* ── Top Bar ── */
   topBar: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 18,
+    paddingVertical: 14,
     backgroundColor: '#F8F8FC',
   },
   topBarTitle: {
+    alignSelf: 'stretch',
     fontSize: 18,
     lineHeight: 24,
     fontWeight: 'bold',
     color: '#1B1B3A',
+    includeFontPadding: false,
+    textAlign: 'center',
   },
-  container: {
+
+  /* ── Scroll ── */
+  scrollView: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 10,
   },
-  avatarContainer: {
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+
+  /* ── Hero Section ── */
+  heroSection: {
     alignItems: 'center',
-    marginBottom: 30,
+    paddingTop: 8,
+    paddingBottom: 28,
   },
   avatarCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 114,
+    height: 114,
+    borderRadius: 57,
     backgroundColor: '#1B8A5A',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
     overflow: 'visible',
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
+    elevation: 6,
+    shadowColor: '#1B8A5A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
   },
   nameText: {
-    fontSize: 22,
-    lineHeight: 30,
+    fontSize: 24,
+    lineHeight: 32,
     fontWeight: 'bold',
     color: '#1B1B3A',
     textAlign: 'center',
@@ -142,66 +277,204 @@ const styles = StyleSheet.create({
   emailText: {
     fontSize: 14,
     lineHeight: 20,
+    color: '#999999',
     textAlign: 'center',
     alignSelf: 'stretch',
-    color: '#999999',
+    includeFontPadding: false,
+    marginBottom: 14,
+  },
+  rolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1B8A5A',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+  },
+  pillIcon: {
+    marginRight: 5,
+  },
+  rolePillText: {
+    minWidth: 80,
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
     includeFontPadding: false,
   },
-  infoCard: {
+
+  /* ── Shared Card ── */
+  card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
+    borderRadius: 18,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    marginBottom: 16,
     overflow: 'visible',
     elevation: 2,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.06,
     shadowRadius: 8,
   },
-  infoRow: {
+  cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 4,
+    marginBottom: 12,
   },
-  infoLabel: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 22,
-    color: '#777777',
-    fontWeight: '500',
-    includeFontPadding: false,
+  cardIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E8F5E9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
   },
-  infoValue: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 22,
+  cardHeaderLabel: {
+    minWidth: 100,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '700',
     color: '#1B1B3A',
-    fontWeight: '600',
     includeFontPadding: false,
   },
+
+  /* ── Divider ── */
   divider: {
     height: 1,
     backgroundColor: '#F0F0F0',
     marginVertical: 12,
   },
-  spacer: {
+
+  /* ── Linked User Card content ── */
+  linkedLoadingText: {
+    fontSize: 14,
+    color: '#BBBBBB',
+    includeFontPadding: false,
+    paddingVertical: 4,
+  },
+  linkedUserRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  linkedAvatarSmall: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#E8F5E9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  linkedUserName: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '600',
+    color: '#1B1B3A',
+    includeFontPadding: false,
+  },
+  linkedActivePill: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginLeft: 10,
+  },
+  linkedActivePillText: {
+    minWidth: 50,
+    color: '#1B8A5A',
+    fontSize: 12,
+    fontWeight: '700',
+    includeFontPadding: false,
+  },
+  noLinkedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  noLinkedText: {
+    minWidth: 140,
+    fontSize: 14,
+    color: '#BBBBBB',
+    includeFontPadding: false,
+  },
+
+  /* ── Account Info rows ── */
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  infoLabel: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#777777',
+    fontWeight: '500',
+    includeFontPadding: false,
     flex: 1,
   },
-  logoutButton: {
-    backgroundColor: '#E74C3C',
-    borderRadius: 14,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
+  infoValueWrapper: {
+    minWidth: 80,
+    alignItems: 'flex-end',
+  },
+  infoValue: {
+    alignSelf: 'stretch',
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#1B1B3A',
+    fontWeight: '600',
+    includeFontPadding: false,
+    textAlign: 'right',
+  },
+
+  /* ── Settings rows ── */
+  settingsRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 30,
+    paddingVertical: 6,
+  },
+  settingsIcon: {
+    marginRight: 14,
+  },
+  settingsLabel: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#333333',
+    includeFontPadding: false,
+  },
+
+  /* ── Logout ── */
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 24,
+    marginTop: 4,
+    borderWidth: 1.5,
+    borderColor: '#E74C3C',
+    overflow: 'visible',
+    elevation: 1,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+  },
+  logoutIcon: {
+    marginRight: 8,
   },
   logoutButtonText: {
-    color: '#FFFFFF',
+    minWidth: 70,
+    color: '#E74C3C',
     fontSize: 16,
     lineHeight: 24,
     fontWeight: '700',
-    textAlign: 'center',
-    alignSelf: 'stretch',
+    includeFontPadding: false,
   },
 });

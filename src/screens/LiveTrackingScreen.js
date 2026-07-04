@@ -704,9 +704,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   historyTime: {
+    flex: 1,
     fontSize: 13,
     color: '#999999',
     marginLeft: 4,
+    includeFontPadding: false,
   },
 
   /* ── No User State ── */

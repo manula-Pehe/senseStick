@@ -558,9 +558,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   routingText: {
+    alignSelf: 'stretch',
     marginTop: 10,
     color: '#6B4EFF',
     fontWeight: '600',
+    textAlign: 'center',
+    includeFontPadding: false,
   },
 
   /* ── Floating Search Card ── */
@@ -631,10 +634,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   walkingLabelText: {
+    minWidth: 120,
     color: '#6B4EFF',
     fontSize: 13,
     fontWeight: '600',
     marginLeft: 6,
+    includeFontPadding: false,
   },
   routeInfoBar: {
     flexDirection: 'row',
@@ -760,9 +765,12 @@ const styles = StyleSheet.create({
     paddingVertical: 32,
   },
   emptyRecentsText: {
+    alignSelf: 'stretch',
     color: '#BBBBBB',
     fontSize: 14,
     marginTop: 10,
     textAlign: 'center',
+    includeFontPadding: false,
+  },
   },
 });
