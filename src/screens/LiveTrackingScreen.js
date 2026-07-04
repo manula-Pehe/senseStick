@@ -1,13 +1,16 @@
-import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
@@ -20,6 +23,15 @@ const LEAFLET_HTML = `
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     html, body, #map { height: 100%; margin: 0; padding: 0; }
+    .custom-marker {
+      display: flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; border-radius: 22px;
+      background: #1B8A5A; border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 8px rgba(27,138,90,0.25), 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .custom-marker svg { fill: #FFFFFF; width: 22px; height: 22px; }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 8px rgba(27,138,90,0.25), 0 2px 8px rgba(0,0,0,0.2); } 50% { box-shadow: 0 0 0 16px rgba(27,138,90,0.1), 0 2px 8px rgba(0,0,0,0.2); } }
+    .custom-marker { animation: pulse 2s ease-in-out infinite; }
   </style>
 </head>
 <body>
@@ -36,9 +48,16 @@ const LEAFLET_HTML = `
     var marker = null;
     var hasCentered = false;
 
+    var walkIcon = L.divIcon({
+      className: '',
+      html: '<div class="custom-marker"><svg viewBox="0 0 512 512"><path d="M314.21 482.32l-56.77-114.74-44.89-57.39a72.82 72.82 0 01-10.13-37.05V144h15.67a40.22 40.22 0 0140.23 40.22v183.36M127.9 293.05l-28.63 62.81a32 32 0 01-29.11 18.78H48M296.24 158.65l46.59 64.79a48 48 0 017.39 25.52v80.64M232.18 304h79.64M256 48a32 32 0 1032 32 32 32 0 00-32-32z"/></svg></div>',
+      iconSize: [44, 44],
+      iconAnchor: [22, 22],
+    });
+
     function updateMarker(lat, lng) {
       if (!marker) {
-        marker = L.marker([lat, lng]).addTo(map);
+        marker = L.marker([lat, lng], { icon: walkIcon }).addTo(map);
       } else {
         marker.setLatLng([lat, lng]);
       }
@@ -68,123 +87,175 @@ const LEAFLET_HTML = `
 </html>
 `;
 
-
+function formatTimeAgo(seconds) {
+  if (seconds < 10) return 'just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  const mins = Math.floor(seconds / 60);
+  if (mins < 60) return mins === 1 ? '1 min ago' : `${mins} mins ago`;
+  const hrs = Math.floor(mins / 60);
+  return hrs === 1 ? '1 hour ago' : `${hrs} hours ago`;
+}
 
 export default function LiveTrackingScreen({ navigation }) {
   const webviewRef = useRef(null);
   const { profile } = useAuth();
-  const isUser = profile?.role === 'user';
 
   const [mapReady, setMapReady] = useState(false);
   const [lastPosition, setLastPosition] = useState(null);
-  const [simulating, setSimulating] = useState(false);
   const [targetUserId, setTargetUserId] = useState(null);
+  const [linkedUserProfile, setLinkedUserProfile] = useState(null);
+  const [lookingUpUser, setLookingUpUser] = useState(false);
+  const [secondsAgo, setSecondsAgo] = useState(null);
+  const [address, setAddress] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState('connected');
+  const [historyLogs, setHistoryLogs] = useState([]);
 
-  // --- USER SIDE: simulate + write position to Supabase ---
-  const locationSubscriptionRef = useRef(null);
-
-  const startSimulation = async () => {
-    if (simulating) return;
-
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Location permission is required to share your position.');
-      return;
-    }
-
-    setSimulating(true);
-
-    locationSubscriptionRef.current = await Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.High, timeInterval: 4000, distanceInterval: 5 },
-      async (loc) => {
-        const { error } = await supabase.from('positions').upsert(
-          {
-            user_id: profile.id,
-            lat: loc.coords.latitude,
-            lng: loc.coords.longitude,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
-
-        if (error) {
-          console.log('POSITION UPSERT ERROR:', error);
-        }
-      }
-    );
-  };
-
-  const stopSimulation = () => {
-    setSimulating(false);
-    if (locationSubscriptionRef.current) {
-      locationSubscriptionRef.current.remove();
-      locationSubscriptionRef.current = null;
-    }
+  // Lookup linked user
+  const lookupLinkedUser = async () => {
+    if (!profile) return;
+    setLookingUpUser(true);
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, connection_status')
+      .eq('linked_guardian_id', profile.id)
+      .maybeSingle();
+    if (error) console.log('LINKED USER LOOKUP ERROR:', error);
+    setTargetUserId(data?.id || null);
+    setLinkedUserProfile(data || null);
+    setConnectionStatus(data?.connection_status || 'connected');
+    setLookingUpUser(false);
   };
 
   useEffect(() => {
-  if (!profile) return;
-
-  if (isUser) {
-    setTargetUserId(profile.id);
-    return;
-  }
-
-  // Guardian: find the user whose linked_guardian_id matches this guardian's id
-  supabase
-    .from('profiles')
-    .select('id')
-    .eq('linked_guardian_id', profile.id)
-    .maybeSingle()
-    .then(({ data, error }) => {
-      if (error) console.log('LINKED USER LOOKUP ERROR:', error);
-      setTargetUserId(data?.id || null);
-    });
+    if (profile) lookupLinkedUser();
   }, [profile]);
 
-  // --- BOTH SIDES: subscribe to realtime position updates ---
+  // Subscribe to realtime updates
   useEffect(() => {
-  if (!targetUserId) return;
+    if (!targetUserId) return;
 
-  // fetch current position first
-  supabase
-    .from('positions')
-    .select('*')
-    .eq('user_id', targetUserId)
-    .single()
-    .then(({ data }) => {
-      if (data) {
-        setLastPosition(data);
-        webviewRef.current?.postMessage(
-          JSON.stringify({ type: 'UPDATE_POSITION', lat: data.lat, lng: data.lng })
-        );
-      }
-    });
+    // Fetch initial position
+    supabase
+      .from('positions')
+      .select('*')
+      .eq('user_id', targetUserId)
+      .single()
+      .then(({ data }) => {
+        if (data) {
+          setLastPosition(data);
+          fetchAddress(data.lat, data.lng);
+          webviewRef.current?.postMessage(
+            JSON.stringify({ type: 'UPDATE_POSITION', lat: data.lat, lng: data.lng })
+          );
+        }
+      });
 
-  const channel = supabase
-    .channel('positions-changes')
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'positions',
-        filter: `user_id=eq.${targetUserId}`,
-      },
-      (payload) => {
-        const { lat, lng } = payload.new;
-        setLastPosition(payload.new);
-        webviewRef.current?.postMessage(
-          JSON.stringify({ type: 'UPDATE_POSITION', lat: lat, lng: lng })
-        );
-      }
-    )
-    .subscribe();
+    // Fetch history
+    const fetchHistory = async () => {
+      const { data } = await supabase
+        .from('position_history')
+        .select('*')
+        .eq('user_id', targetUserId)
+        .order('recorded_at', { ascending: false })
+        .limit(15);
+      if (data) setHistoryLogs(data);
+    };
+    fetchHistory();
 
-  return () => {
-    supabase.removeChannel(channel);
-  };
+    const channel = supabase
+      .channel(`guardian-room-${targetUserId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'positions', filter: `user_id=eq.${targetUserId}` },
+        (payload) => {
+          const { lat, lng } = payload.new;
+          setLastPosition(payload.new);
+          fetchAddress(lat, lng);
+          webviewRef.current?.postMessage(JSON.stringify({ type: 'UPDATE_POSITION', lat, lng }));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${targetUserId}` },
+        (payload) => {
+          if (payload.new.connection_status) setConnectionStatus(payload.new.connection_status);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'position_history', filter: `user_id=eq.${targetUserId}` },
+        (payload) => {
+          setHistoryLogs((prev) => [payload.new, ...prev].slice(0, 15));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [targetUserId]);
+
+  // Freshness ticker
+  useEffect(() => {
+    if (!lastPosition?.updated_at) {
+      setSecondsAgo(null);
+      return;
+    }
+    const tick = () => {
+      const diff = Math.floor((Date.now() - new Date(lastPosition.updated_at).getTime()) / 1000);
+      setSecondsAgo(Math.max(0, diff));
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [lastPosition]);
+
+  // Reverse geocode (only for main current location)
+  const fetchAddress = async (lat, lng) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+        { headers: { 'User-Agent': 'SmartCaneApp/1.0' } }
+      );
+      const data = await res.json();
+      if (data?.display_name) {
+        // Trim to a shorter address (first 2-3 parts)
+        const parts = data.display_name.split(', ');
+        setAddress(parts.slice(0, 3).join(', '));
+      }
+    } catch (e) {
+      setAddress(`${parseFloat(lat).toFixed(5)}, ${parseFloat(lng).toFixed(5)}`);
+    }
+  };
+
+  // Manual refresh
+  const handleRefresh = async () => {
+    if (!targetUserId) return;
+    setRefreshing(true);
+    const { data } = await supabase
+      .from('positions')
+      .select('*')
+      .eq('user_id', targetUserId)
+      .single();
+    if (data) {
+      setLastPosition(data);
+      fetchAddress(data.lat, data.lng);
+      webviewRef.current?.postMessage(
+        JSON.stringify({ type: 'UPDATE_POSITION', lat: data.lat, lng: data.lng })
+      );
+    }
+    
+    const { data: histData } = await supabase
+      .from('position_history')
+      .select('*')
+      .eq('user_id', targetUserId)
+      .order('recorded_at', { ascending: false })
+      .limit(15);
+    if (histData) setHistoryLogs(histData);
+    
+    setRefreshing(false);
+  };
 
   const handleWebViewMessage = (event) => {
     try {
@@ -193,97 +264,467 @@ export default function LiveTrackingScreen({ navigation }) {
     } catch (e) {}
   };
 
+  const userName = linkedUserProfile?.full_name || 'User';
+
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8F8FC" />
+
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backText}>{'‹ Back'}</Text>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          style={styles.backBtn}
+        >
+          <Ionicons name="arrow-back" size={24} color="#1B1B3A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Live Tracking</Text>
-        <View style={{ width: 50 }} />
+        <View style={styles.headerSpacer} />
       </View>
 
-      <View style={styles.mapWrap}>
-        <WebView
-          ref={webviewRef}
-          originWhitelist={['*']}
-          source={{ html: LEAFLET_HTML }}
-          style={styles.map}
-          onMessage={handleWebViewMessage}
-          javaScriptEnabled
-          domStorageEnabled
-        />
-        {!mapReady && (
-          <View style={styles.mapLoadingOverlay}>
-            <ActivityIndicator color="#6B4EFF" size="large" />
+      {/* No linked user — card-style */}
+      {!targetUserId && !lookingUpUser && (
+        <View style={styles.noUserContainer}>
+          <View style={styles.noUserCard}>
+            <Ionicons name="people-outline" size={48} color="#CCCCCC" />
+            <Text style={styles.noUserTitle}>No linked user</Text>
+            <Text style={styles.noUserSubtext}>
+              No user has registered with your guardian account yet.
+            </Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={lookupLinkedUser}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
           </View>
-        )}
-      </View>
-
-      {lastPosition && (
-        <View style={styles.infoBar}>
-          <Text style={styles.infoText}>
-            Last update: {new Date(lastPosition.updated_at).toLocaleTimeString()}
-          </Text>
         </View>
       )}
 
-      {isUser && (
-        <View style={styles.controls}>
-          {!simulating ? (
-            <TouchableOpacity style={styles.simButton} onPress={startSimulation}>
-              <Text style={styles.simButtonText}>Start Sharing Location</Text>
-            </TouchableOpacity>
+      {lookingUpUser && (
+        <View style={styles.noUserContainer}>
+          <ActivityIndicator size="large" color="#1B8A5A" />
+        </View>
+      )}
+
+      {/* Main content — only when a linked user is found */}
+      {targetUserId && (
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Connection State View */}
+          {connectionStatus === 'connected' ? (
+            <View style={styles.mapWrap}>
+              <WebView
+                ref={webviewRef}
+                originWhitelist={['*']}
+                source={{ html: LEAFLET_HTML }}
+                style={styles.map}
+                onMessage={handleWebViewMessage}
+                javaScriptEnabled
+                domStorageEnabled
+              />
+              {!mapReady && (
+                <View style={styles.mapLoadingOverlay}>
+                  <ActivityIndicator color="#1B8A5A" size="large" />
+                </View>
+              )}
+            </View>
           ) : (
-            <TouchableOpacity style={[styles.simButton, styles.simButtonStop]} onPress={stopSimulation}>
-              <Text style={styles.simButtonText}>Stop Sharing Location</Text>
-            </TouchableOpacity>
+            <View style={styles.disconnectedCard}>
+              <Ionicons name="cloud-offline-outline" size={54} color="#A0A0A0" />
+              <Text style={styles.disconnectedTitle}>Stick Disconnected</Text>
+              <Text style={styles.disconnectedSubtext}>
+                Stick is currently disconnected. Showing last known location history.
+              </Text>
+            </View>
           )}
-        </View>
-      )}
 
-      {!isUser && !targetUserId && (
-        <View style={styles.warningBar}>
-          <Text style={styles.warningText}>
-            No linked user found for this guardian account yet.
-          </Text>
-        </View>
+          {/* User Info Card */}
+          <View style={styles.infoCard}>
+            {/* User row */}
+            <View style={styles.userRow}>
+              <View style={[styles.avatarCircle, connectionStatus === 'disconnected' && { backgroundColor: '#F0F0F0' }]}>
+                <Ionicons name="person" size={26} color={connectionStatus === 'connected' ? '#1B8A5A' : '#999999'} />
+              </View>
+              <View style={styles.userTextArea}>
+                <Text style={styles.userName}>{userName}</Text>
+                <View style={styles.statusRow}>
+                  <View style={[styles.onlineDot, connectionStatus === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
+                  <Text style={[styles.statusText, connectionStatus === 'disconnected' && { color: '#E74C3C' }]}>
+                    {connectionStatus === 'connected' ? 'Online' : 'Offline'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Divider */}
+            <View style={styles.divider} />
+
+            {/* Address */}
+            <View style={styles.detailRow}>
+              <Ionicons name="location-outline" size={18} color="#1B8A5A" style={styles.detailIcon} />
+              <Text style={styles.detailText} numberOfLines={2}>
+                {address || (lastPosition ? 'Loading address...' : 'Waiting for location...')}
+              </Text>
+            </View>
+
+            {/* Last Updated */}
+            <View style={styles.detailRow}>
+              <Ionicons name="time-outline" size={18} color="#999999" style={styles.detailIcon} />
+              <Text style={secondsAgo != null && secondsAgo > 30 ? styles.detailTextStale : styles.detailText}>
+                {secondsAgo != null
+                  ? secondsAgo > 30
+                    ? `Last seen ${formatTimeAgo(secondsAgo)} (may be stale)`
+                    : `Last seen ${formatTimeAgo(secondsAgo)}`
+                  : 'Waiting for update...'}
+              </Text>
+            </View>
+
+            {/* Refresh Button */}
+            <TouchableOpacity
+              style={[styles.refreshButton, connectionStatus === 'disconnected' && { backgroundColor: '#999999' }]}
+              onPress={handleRefresh}
+              disabled={refreshing}
+              activeOpacity={0.8}
+            >
+              {refreshing ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.refreshButtonText}>Refresh Location</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Location History Section */}
+          <View style={styles.historySection}>
+            <Text style={styles.historySectionTitle}>Location History</Text>
+            {historyLogs.length === 0 ? (
+              <Text style={styles.emptyHistoryText}>No history available yet.</Text>
+            ) : (
+              historyLogs.map((log, index) => {
+                const isLatest = index === 0;
+                const secondsSince = Math.floor((Date.now() - new Date(log.recorded_at).getTime()) / 1000);
+                
+                return (
+                  <View key={log.id || log.recorded_at} style={styles.historyRow}>
+                    <View style={styles.historyLeft}>
+                      <View style={[styles.historyDot, isLatest && { backgroundColor: '#1B8A5A' }]} />
+                      {index !== historyLogs.length - 1 && <View style={styles.historyLine} />}
+                    </View>
+                    
+                    <View style={styles.historyContent}>
+                      <Text style={[styles.historyCoords, isLatest && { color: '#1B1B3A', fontWeight: 'bold' }]}>
+                        {parseFloat(log.lat).toFixed(5)}, {parseFloat(log.lng).toFixed(5)}
+                      </Text>
+                      <View style={styles.historyTimeRow}>
+                        <Ionicons name="time-outline" size={14} color="#999999" />
+                        <Text style={styles.historyTime}>
+                          {formatTimeAgo(secondsSince)} - {new Date(log.recorded_at).toLocaleTimeString()}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </View>
+
+        </ScrollView>
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F8F8FC',
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+  },
+
+  /* ── Header ── */
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 50,
-    paddingBottom: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
   },
-  backText: { color: '#6B4EFF', fontSize: 15, fontWeight: '600', width: 50 },
-  headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#1B1B3A' },
-  mapWrap: { flex: 1, marginHorizontal: 16, borderRadius: 12, overflow: 'hidden', marginBottom: 12 },
-  map: { flex: 1 },
+  backBtn: {
+    paddingVertical: 4,
+    paddingRight: 12,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1B1B3A',
+  },
+  headerSpacer: {
+    width: 36,
+  },
+
+  /* ── Scroll ── */
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 40,
+  },
+
+  /* ── Map / Disconnected State ── */
+  mapWrap: {
+    height: 340,
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 20,
+    overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+  },
+  map: {
+    flex: 1,
+  },
   mapLoadingOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255,255,255,0.85)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  infoBar: { paddingHorizontal: 20, marginBottom: 8 },
-  infoText: { color: '#888888', fontSize: 12, textAlign: 'center' },
-  controls: { paddingHorizontal: 16, marginBottom: 24 },
-  simButton: {
-    backgroundColor: '#6B4EFF',
-    borderRadius: 10,
-    paddingVertical: 14,
+  disconnectedCard: {
+    height: 340,
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 20,
+    backgroundColor: '#EAEAEA',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 30,
+    borderWidth: 1,
+    borderColor: '#DDDDDD',
+    borderStyle: 'dashed',
+  },
+  disconnectedTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#555555',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  disconnectedSubtext: {
+    fontSize: 14,
+    color: '#777777',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+
+  /* ── User Info Card ── */
+  infoCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 20,
+    padding: 20,
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+  },
+  userRow: {
+    flexDirection: 'row',
     alignItems: 'center',
   },
-  simButtonStop: { backgroundColor: '#E74C3C' },
-  simButtonText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
-  warningBar: { paddingHorizontal: 20, marginBottom: 24 },
-  warningText: { color: '#E74C3C', fontSize: 13, textAlign: 'center' },
+  avatarCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#E8F5E9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  userTextArea: {
+    flex: 1,
+  },
+  userName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1B1B3A',
+    marginBottom: 4,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  onlineDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#4ADE80',
+    marginRight: 6,
+  },
+  statusText: {
+    color: '#1B8A5A',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#F0F0F0',
+    marginVertical: 16,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 12,
+  },
+  detailIcon: {
+    marginRight: 10,
+    marginTop: 1,
+  },
+  detailText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#555555',
+    lineHeight: 20,
+  },
+  detailTextStale: {
+    flex: 1,
+    fontSize: 14,
+    color: '#E67E22',
+    fontWeight: '600',
+    lineHeight: 20,
+  },
+  refreshButton: {
+    backgroundColor: '#1B8A5A',
+    borderRadius: 14,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  refreshButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+
+  /* ── Location History ── */
+  historySection: {
+    marginHorizontal: 16,
+    marginTop: 24,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+  },
+  historySectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1B1B3A',
+    marginBottom: 20,
+  },
+  emptyHistoryText: {
+    fontSize: 14,
+    color: '#999999',
+    fontStyle: 'italic',
+  },
+  historyRow: {
+    flexDirection: 'row',
+  },
+  historyLeft: {
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  historyDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#D0D0D0',
+    zIndex: 2,
+    marginTop: 4,
+  },
+  historyLine: {
+    width: 2,
+    flex: 1,
+    backgroundColor: '#F0F0F0',
+    marginTop: -4,
+    marginBottom: -8,
+  },
+  historyContent: {
+    flex: 1,
+    paddingBottom: 24,
+  },
+  historyCoords: {
+    fontSize: 15,
+    color: '#555555',
+    marginBottom: 4,
+  },
+  historyTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  historyTime: {
+    fontSize: 13,
+    color: '#999999',
+    marginLeft: 4,
+  },
+
+  /* ── No User State ── */
+  noUserContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  noUserCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 32,
+    alignItems: 'center',
+    width: '100%',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+  },
+  noUserTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1B1B3A',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  noUserSubtext: {
+    fontSize: 14,
+    color: '#999999',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  retryButton: {
+    backgroundColor: '#1B8A5A',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 36,
+    alignItems: 'center',
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 15,
+  },
 });

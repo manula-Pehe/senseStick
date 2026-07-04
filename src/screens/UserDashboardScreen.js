@@ -1,5 +1,7 @@
 // src/screens/UserDashboardScreen.js
 import {
+  ActivityIndicator,
+  Alert,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -10,15 +12,53 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../services/supabase';
+import useLocationSharing from '../hooks/useLocationSharing';
 
 export default function UserDashboardScreen({ navigation }) {
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, loading } = useAuth();
+  const [connectionStatus, setConnectionStatus] = useState(profile?.connection_status || 'connected');
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    
+    // Fallback fetch to ensure we have the latest status
+    const fetchStatus = async () => {
+      const { data } = await supabase.from('profiles').select('connection_status').eq('id', profile.id).single();
+      if (data) setConnectionStatus(data.connection_status || 'connected');
+    };
+    fetchStatus();
+
+    const channel = supabase
+      .channel('user-dashboard-status')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${profile.id}` }, (payload) => {
+        if (payload.new.connection_status) setConnectionStatus(payload.new.connection_status);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile]);
+
+  // Automatically share GPS location in the background for User role
+  useLocationSharing(profile);
 
   const handleLogout = async () => {
     await signOut();
     navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] });
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8F8FC" />
+        <ActivityIndicator size="large" color="#6B4EFF" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -36,6 +76,7 @@ export default function UserDashboardScreen({ navigation }) {
         <Text style={styles.topBarTitle}>User Dashboard</Text>
         <TouchableOpacity
           style={styles.topBarIcon}
+          onPress={() => Alert.alert('Coming Soon', 'Notifications will be available in a future update.')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons name="notifications-outline" size={24} color="#1B1B3A" />
@@ -54,24 +95,33 @@ export default function UserDashboardScreen({ navigation }) {
         </Text>
 
         {/* Stick Status Card */}
-        <View style={styles.statusCard}>
+        <View style={[styles.statusCard, connectionStatus === 'disconnected' && { backgroundColor: '#E74C3C', shadowColor: '#E74C3C' }]}>
           <View style={styles.statusCardContent}>
             <View style={styles.statusTextArea}>
               <Text style={styles.statusLabel}>Stick Status</Text>
               <View style={styles.statusRow}>
-                <View style={styles.dot} />
+                <View style={[styles.dot, connectionStatus === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
                 <Text style={styles.statusValue}>
-                  {profile?.status || 'Connected'}
+                  {connectionStatus === 'connected' ? 'Connected' : 'Disconnected'}
                 </Text>
               </View>
             </View>
             <View style={styles.statusIconArea}>
               <View style={styles.stickIconCircle}>
-                <Ionicons name="cellular-outline" size={32} color="#FFFFFF" />
+                <Ionicons name={connectionStatus === 'connected' ? "cellular-outline" : "cloud-offline-outline"} size={32} color="#FFFFFF" />
               </View>
             </View>
           </View>
         </View>
+
+        {connectionStatus === 'disconnected' && (
+          <View style={styles.warningCard}>
+            <Ionicons name="warning-outline" size={20} color="#E74C3C" style={{ marginRight: 8, marginTop: 2 }} />
+            <Text style={styles.warningText}>
+              Your stick appears to be disconnected. Please check the device and try reconnecting.
+            </Text>
+          </View>
+        )}
 
         {/* Info Cards Row */}
         <View style={styles.infoRow}>
@@ -111,17 +161,6 @@ export default function UserDashboardScreen({ navigation }) {
               <Ionicons name="navigate-outline" size={26} color="#6B4EFF" />
             </View>
             <Text style={styles.actionText}>Navigate</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            onPress={() => navigation.navigate('LiveTracking')}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.actionIconCircle, { backgroundColor: '#E3F2FD' }]}>
-              <Ionicons name="radio-outline" size={26} color="#1565C0" />
-            </View>
-            <Text style={styles.actionText}>Live Tracking</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -230,6 +269,25 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+
+  /* ── Warning Card ── */
+  warningCard: {
+    backgroundColor: '#FDEDED',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#F7C6C6',
+  },
+  warningText: {
+    flex: 1,
+    color: '#E74C3C',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
   },
 
   /* ── Info Cards ── */

@@ -1,7 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
-import GuardianDashboardScreen from '../screens/GuardianDashboardScreen';
+import GuardianTabNavigator from './GuardianTabNavigator';
 import LiveTrackingScreen from '../screens/LiveTrackingScreen';
 import LoginScreen from '../screens/LoginScreen';
 import NavigationScreen from '../screens/NavigationScreen';
@@ -24,7 +24,7 @@ export default function AppNavigator() {
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <Stack.Screen name="Register" component={RegisterScreen} />
       <Stack.Screen name="UserDashboard" component={UserDashboardScreen} />
-      <Stack.Screen name="GuardianDashboard" component={GuardianDashboardScreen} />
+      <Stack.Screen name="GuardianDashboard" component={GuardianTabNavigator} />
       <Stack.Screen name="Navigation" component={NavigationScreen} />
       <Stack.Screen name="LiveTracking" component={LiveTrackingScreen} />
     </Stack.Navigator>

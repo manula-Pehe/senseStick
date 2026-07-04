@@ -42,22 +42,9 @@ export default function RegisterScreen({ navigation, route }) {
 
     setLoading(true);
 
-    // Step 1: create the auth user
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-    });
-
-    if (authError) {
-      setLoading(false);
-      Alert.alert('Registration failed', authError.message);
-      return;
-    }
-
-    const newUserId = authData.user.id;
     let linkedGuardianId = null;
 
-    // Step 2: if registering as User, look up the guardian by email
+    // Step 1: if registering as User, look up the guardian by email FIRST
     if (role === 'user') {
           const { data: guardianProfile, error: guardianLookupError } = await supabase
             .from('profiles')
@@ -78,6 +65,20 @@ export default function RegisterScreen({ navigation, route }) {
           }
           linkedGuardianId = guardianProfile.id;
         }
+
+    // Step 2: create the auth user
+    const { data: authData, error: authError } = await supabase.auth.signUp({
+      email,
+      password,
+    });
+
+    if (authError) {
+      setLoading(false);
+      Alert.alert('Registration failed', authError.message);
+      return;
+    }
+
+    const newUserId = authData.user.id;
 
     // Step 3: create the profile row
     const { error: profileError } = await supabase.from('profiles').insert({

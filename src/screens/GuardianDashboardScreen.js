@@ -1,5 +1,7 @@
 // src/screens/GuardianDashboardScreen.js
 import {
+  ActivityIndicator,
+  Alert,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -10,15 +12,54 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../services/supabase';
 
 export default function GuardianDashboardScreen({ navigation }) {
-  const { profile, signOut } = useAuth();
+  const { profile, loading } = useAuth();
+  const [connectionStatus, setConnectionStatus] = useState('connected');
+  const [linkedUserName, setLinkedUserName] = useState('User');
 
-  const handleLogout = async () => {
-    await signOut();
-    navigation.reset({ index: 0, routes: [{ name: 'RoleSelect' }] });
-  };
+  useEffect(() => {
+    if (!profile?.id) return;
+    
+    let channel = null;
+
+    const fetchLinkedUser = async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, connection_status')
+        .eq('linked_guardian_id', profile.id)
+        .maybeSingle();
+      
+      if (!error && data) {
+        setLinkedUserName(data.full_name || 'User');
+        setConnectionStatus(data.connection_status || 'connected');
+
+        channel = supabase
+          .channel('guardian-dashboard-status')
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${data.id}` }, (payload) => {
+            if (payload.new.connection_status) setConnectionStatus(payload.new.connection_status);
+          })
+          .subscribe();
+      }
+    };
+    fetchLinkedUser();
+
+    return () => {
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [profile]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8F8FC" />
+        <ActivityIndicator size="large" color="#1B8A5A" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -26,16 +67,11 @@ export default function GuardianDashboardScreen({ navigation }) {
 
       {/* ── Top Bar ── */}
       <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.topBarIcon}
-          onPress={handleLogout}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Ionicons name="log-out-outline" size={24} color="#1B1B3A" />
-        </TouchableOpacity>
+        <View style={{ width: 40 }} />
         <Text style={styles.topBarTitle}>Guardian Dashboard</Text>
         <TouchableOpacity
           style={styles.topBarIcon}
+          onPress={() => Alert.alert('Coming Soon', 'Notifications will be available in a future update.')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Ionicons name="notifications-outline" size={24} color="#1B1B3A" />
@@ -49,23 +85,32 @@ export default function GuardianDashboardScreen({ navigation }) {
         bounces={false}
       >
         {/* ── User Status Card ── */}
-        <View style={styles.statusCard}>
+        <View style={[styles.statusCard, connectionStatus === 'disconnected' && { backgroundColor: '#E74C3C', shadowColor: '#E74C3C' }]}>
           <View style={styles.statusCardContent}>
             <View style={styles.statusTextArea}>
               <Text style={styles.statusLabel}>User Status</Text>
               <Text style={styles.userName}>
-                {profile?.full_name || 'Guardian'}
+                {linkedUserName}
               </Text>
               <View style={styles.statusRow}>
-                <View style={styles.onlineDot} />
-                <Text style={styles.statusValue}>Online</Text>
+                <View style={[styles.onlineDot, connectionStatus === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
+                <Text style={styles.statusValue}>{connectionStatus === 'connected' ? 'Online' : 'Offline'}</Text>
               </View>
             </View>
             <View style={styles.avatarCircle}>
-              <Ionicons name="person" size={30} color="#1B8A5A" />
+              <Ionicons name="person" size={30} color={connectionStatus === 'connected' ? "#1B8A5A" : "#E74C3C"} />
             </View>
           </View>
         </View>
+
+        {connectionStatus === 'disconnected' && (
+          <View style={styles.warningCard}>
+            <Ionicons name="warning-outline" size={20} color="#E74C3C" style={{ marginRight: 8, marginTop: 2 }} />
+            <Text style={styles.warningText}>
+              {linkedUserName}'s stick is currently disconnected. Location history is still available.
+            </Text>
+          </View>
+        )}
 
         {/* ── Live Location Card ── */}
         <TouchableOpacity
@@ -116,16 +161,6 @@ export default function GuardianDashboardScreen({ navigation }) {
               <Ionicons name="time-outline" size={26} color="#1B8A5A" />
             </View>
             <Text style={styles.actionText}>Location History</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionCard}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.actionIconCircle, { backgroundColor: '#E8F5E9' }]}>
-              <Ionicons name="alert-circle-outline" size={26} color="#1B8A5A" />
-            </View>
-            <Text style={styles.actionText}>SOS Alerts</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -236,6 +271,25 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
+  },
+
+  /* ── Warning Card ── */
+  warningCard: {
+    backgroundColor: '#FDEDED',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#F7C6C6',
+  },
+  warningText: {
+    flex: 1,
+    color: '#E74C3C',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
   },
 
   /* ── Live Location Card ── */

@@ -1,14 +1,35 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
 
 export default function SplashScreen({ navigation }) {
+  const { session, profile, loading } = useAuth();
+  const hasNavigated = useRef(false);
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      navigation.replace('RoleSelect');
+      // After branding delay, poll until auth loading resolves
+      const checkAuth = () => {
+        if (hasNavigated.current) return;
+        if (loading) {
+          // Auth still loading — re-check shortly
+          setTimeout(checkAuth, 200);
+          return;
+        }
+        hasNavigated.current = true;
+        if (session && profile) {
+          navigation.replace(
+            profile.role === 'user' ? 'UserDashboard' : 'GuardianDashboard'
+          );
+        } else {
+          navigation.replace('RoleSelect');
+        }
+      };
+      checkAuth();
     }, 2000);
     return () => clearTimeout(timer);
-  }, []);
+  }, [loading, session, profile]);
 
   return (
     <View style={styles.container}>
