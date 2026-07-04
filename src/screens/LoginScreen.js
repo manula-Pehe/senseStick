@@ -1,10 +1,10 @@
 import { useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -91,10 +91,10 @@ export default function LoginScreen({ navigation, route }) {
 
           {/* Header Section */}
           <View style={styles.headerSection}>
-            <Text style={[styles.heading, { color: accentColor }]}>
+            <Text style={[styles.heading, { color: accentColor }]} textBreakStrategy="simple">
               {isGuardian ? 'Guardian Login' : 'User Login'}
             </Text>
-            <Text style={styles.subtext}>Login to continue</Text>
+            <Text style={styles.subtext} textBreakStrategy="simple">Login to continue</Text>
 
             {/* Avatar Circle */}
             <View style={[styles.avatarCircle, { backgroundColor: accentColor }]}>
@@ -154,7 +154,7 @@ export default function LoginScreen({ navigation, route }) {
               onPress={() => navigation.navigate('ForgotPassword')}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.forgotText}>Forgot Password?</Text>
+              <Text style={styles.forgotText} textBreakStrategy="simple">Forgot Password?</Text>
             </TouchableOpacity>
 
             {/* Login Button */}
@@ -171,7 +171,7 @@ export default function LoginScreen({ navigation, route }) {
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.buttonText}>Login</Text>
+                <Text style={styles.buttonText} textBreakStrategy="simple">Login</Text>
               )}
             </TouchableOpacity>
 
@@ -197,7 +197,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   keyboardView: {
     flex: 1,
@@ -220,14 +219,20 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 26,
+    lineHeight: 34,
     fontWeight: 'bold',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 6,
   },
   subtext: {
     fontSize: 14,
+    lineHeight: 20,
     color: '#999999',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 24,
   },
   avatarCircle: {
@@ -270,10 +275,12 @@ const styles = StyleSheet.create({
     color: '#999999',
     marginBottom: 32,
     fontSize: 14,
+    includeFontPadding: false,
   },
   button: {
     borderRadius: 14,
     paddingVertical: 16,
+    paddingHorizontal: 24,
     alignItems: 'center',
   },
   buttonDisabled: {
@@ -283,6 +290,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 17,
+    lineHeight: 24,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
   },
   registerLink: {
     paddingVertical: 8,
@@ -292,6 +303,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     color: '#999999',
     fontSize: 14,
+    includeFontPadding: false,
   },
   linkBold: {
     fontWeight: '700',

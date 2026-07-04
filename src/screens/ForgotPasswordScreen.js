@@ -1,10 +1,10 @@
 import { useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -66,8 +66,8 @@ export default function ForgotPasswordScreen({ navigation }) {
 
           {/* Header Section */}
           <View style={styles.headerSection}>
-            <Text style={styles.heading}>Forgot Password</Text>
-            <Text style={styles.subtext}>
+            <Text style={styles.heading} textBreakStrategy="simple">Forgot Password</Text>
+            <Text style={styles.subtext} textBreakStrategy="simple">
               Enter your email and we'll send you a reset link
             </Text>
 
@@ -105,7 +105,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.buttonText}>Send Reset Link</Text>
+                <Text style={styles.buttonText} textBreakStrategy="simple">Send Reset Link</Text>
               )}
             </TouchableOpacity>
 
@@ -115,7 +115,7 @@ export default function ForgotPasswordScreen({ navigation }) {
               style={styles.backLink}
               hitSlop={{ top: 8, bottom: 8 }}
             >
-              <Text style={styles.linkText}>Back to Login</Text>
+              <Text style={styles.linkText} textBreakStrategy="simple">Back to Login</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -128,7 +128,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   keyboardView: {
     flex: 1,
@@ -151,15 +150,20 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 26,
+    lineHeight: 34,
     fontWeight: 'bold',
     color: '#6B4EFF',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 8,
   },
   subtext: {
     fontSize: 14,
     color: '#999999',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 24,
     paddingHorizontal: 20,
     lineHeight: 20,
@@ -201,6 +205,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#6B4EFF',
     borderRadius: 14,
     paddingVertical: 16,
+    paddingHorizontal: 24,
     alignItems: 'center',
   },
   buttonDisabled: {
@@ -210,6 +215,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 17,
+    lineHeight: 24,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
   },
   backLink: {
     paddingVertical: 8,
@@ -220,5 +229,6 @@ const styles = StyleSheet.create({
     color: '#6B4EFF',
     fontWeight: '600',
     fontSize: 14,
+    includeFontPadding: false,
   },
 });

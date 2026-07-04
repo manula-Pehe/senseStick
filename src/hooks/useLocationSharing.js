@@ -31,7 +31,7 @@ export default function useLocationSharing(profile) {
     fetchStatus();
 
     const channel = supabase
-      .channel('profile-connection-status')
+      .channel(`profile-connection-status-${Date.now()}`)
       .on(
         'postgres_changes',
         {
@@ -51,7 +51,7 @@ export default function useLocationSharing(profile) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [profile]);
+  }, [profile?.id, profile?.role]);
 
   // Handle location watching based on connectionStatus
   useEffect(() => {

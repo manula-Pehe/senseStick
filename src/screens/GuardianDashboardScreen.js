@@ -1,9 +1,9 @@
 // src/screens/GuardianDashboardScreen.js
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Alert,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -36,7 +36,7 @@ export default function GuardianDashboardScreen({ navigation }) {
         setLinkedUserProfile(data);
 
         channel = supabase
-          .channel('guardian-dashboard-status')
+          .channel(`guardian-dashboard-status-${Date.now()}`)
           .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${data.id}` }, (payload) => {
             setLinkedUserProfile((prev) => ({ ...prev, ...payload.new }));
           })
@@ -48,7 +48,7 @@ export default function GuardianDashboardScreen({ navigation }) {
     return () => {
       if (channel) supabase.removeChannel(channel);
     };
-  }, [profile]);
+  }, [profile?.id]);
 
   if (loading) {
     return (
@@ -66,7 +66,7 @@ export default function GuardianDashboardScreen({ navigation }) {
       {/* ── Top Bar ── */}
       <View style={styles.topBar}>
         <View style={{ width: 40 }} />
-        <Text style={styles.topBarTitle}>Guardian Dashboard</Text>
+        <Text style={styles.topBarTitle} textBreakStrategy="simple">Guardian Dashboard</Text>
         <TouchableOpacity
           style={styles.topBarIcon}
           onPress={() => Alert.alert('Coming Soon', 'Notifications will be available in a future update.')}
@@ -92,7 +92,7 @@ export default function GuardianDashboardScreen({ navigation }) {
               </Text>
               <View style={styles.statusRow}>
                 <View style={[styles.onlineDot, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
-                <Text style={styles.statusValue}>{linkedUserProfile?.connection_status === 'disconnected' ? 'Offline' : 'Online'}</Text>
+                <Text style={styles.statusValue} textBreakStrategy="simple">{linkedUserProfile?.connection_status === 'disconnected' ? 'Offline' : 'Online'}</Text>
               </View>
             </View>
             <View style={styles.avatarCircle}>
@@ -170,7 +170,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8F8FC',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
 
   /* ── Top Bar ── */
@@ -188,6 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'visible',
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
@@ -195,9 +195,12 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   topBarTitle: {
+    flexShrink: 1,
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: 'bold',
     color: '#1B1B3A',
+    includeFontPadding: false,
   },
 
   /* ── Scroll ── */
@@ -215,6 +218,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 22,
     marginBottom: 14,
+    overflow: 'visible',
     elevation: 4,
     shadowColor: '#1B8A5A',
     shadowOffset: { width: 0, height: 6 },
@@ -232,12 +236,17 @@ const styles = StyleSheet.create({
   statusLabel: {
     color: 'rgba(255,255,255,0.7)',
     fontSize: 13,
+    lineHeight: 18,
+    includeFontPadding: false,
     marginBottom: 4,
   },
   userName: {
     color: '#FFFFFF',
     fontSize: 22,
+    lineHeight: 30,
     fontWeight: 'bold',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 6,
   },
   statusRow: {
@@ -252,9 +261,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   statusValue: {
+    flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 15,
+    lineHeight: 22,
     fontWeight: '600',
+    includeFontPadding: false,
   },
   avatarCircle: {
     width: 60,
@@ -264,6 +276,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 16,
+    overflow: 'visible',
     elevation: 2,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -288,6 +301,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '500',
+    includeFontPadding: false,
   },
 
   /* ── Live Location Card ── */
@@ -296,6 +310,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 20,
     marginBottom: 14,
+    overflow: 'visible',
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
@@ -312,14 +327,18 @@ const styles = StyleSheet.create({
   },
   liveLocationTitle: {
     fontSize: 16,
+    lineHeight: 24,
     fontWeight: '700',
     color: '#1B1B3A',
+    includeFontPadding: false,
     marginBottom: 4,
   },
   liveLocationLink: {
     fontSize: 14,
+    lineHeight: 20,
     color: '#1B8A5A',
     fontWeight: '600',
+    includeFontPadding: false,
   },
   locationPinCircle: {
     width: 48,
@@ -342,6 +361,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
+    overflow: 'visible',
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
@@ -351,6 +371,8 @@ const styles = StyleSheet.create({
   infoLabel: {
     color: '#999999',
     fontSize: 13,
+    lineHeight: 18,
+    includeFontPadding: false,
     marginBottom: 8,
   },
   infoValueRow: {
@@ -366,16 +388,21 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   infoValue: {
+    flexShrink: 1,
     color: '#1B1B3A',
     fontSize: 18,
+    lineHeight: 26,
     fontWeight: 'bold',
+    includeFontPadding: false,
   },
 
   /* ── Quick Actions ── */
   sectionTitle: {
     fontSize: 17,
+    lineHeight: 24,
     fontWeight: '700',
     color: '#1B1B3A',
+    includeFontPadding: false,
     marginBottom: 14,
   },
   actionsRow: {
@@ -389,6 +416,7 @@ const styles = StyleSheet.create({
     paddingVertical: 22,
     paddingHorizontal: 14,
     alignItems: 'center',
+    overflow: 'visible',
     elevation: 1,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
@@ -407,5 +435,9 @@ const styles = StyleSheet.create({
     color: '#1B1B3A',
     fontWeight: '600',
     fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
   },
 });

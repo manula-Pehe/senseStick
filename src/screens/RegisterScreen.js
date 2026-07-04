@@ -1,10 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../services/supabase';
 
 export default function RegisterScreen({ navigation, route }) {
@@ -44,29 +44,26 @@ export default function RegisterScreen({ navigation, route }) {
 
     let linkedGuardianId = null;
 
-    // Step 1: if registering as User, look up the guardian by email FIRST
     if (role === 'user') {
-          const { data: guardianProfile, error: guardianLookupError } = await supabase
-            .from('profiles')
-            .select('id')
-            .eq('email', guardianEmail)
-            .eq('role', 'guardian')
-            .single();
+      const { data: functionData, error: functionError } = await supabase.functions.invoke(
+        'check-guardian',
+        { body: { guardianEmail } }
+      );
 
-          console.log('GUARDIAN LOOKUP:', JSON.stringify(guardianProfile), guardianLookupError);
+      console.log('FUNCTION DATA:', JSON.stringify(functionData));
+      console.log('FUNCTION ERROR:', JSON.stringify(functionError));
 
-          if (guardianLookupError || !guardianProfile) {
-            setLoading(false);
-            Alert.alert(
-              'Guardian not found',
-              'No guardian found with that email — ask them to register first.'
-            );
-            return;
-          }
-          linkedGuardianId = guardianProfile.id;
-        }
+      if (functionError || !functionData?.found) {
+        setLoading(false);
+        Alert.alert(
+          'Guardian not found',
+          'No guardian found with that email — ask them to register first.'
+        );
+        return;
+      }
+      linkedGuardianId = functionData.guardianId;
+    }
 
-    // Step 2: create the auth user
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -80,7 +77,6 @@ export default function RegisterScreen({ navigation, route }) {
 
     const newUserId = authData.user.id;
 
-    // Step 3: create the profile row
     const { error: profileError } = await supabase.from('profiles').insert({
       id: newUserId,
       role,
@@ -119,7 +115,6 @@ export default function RegisterScreen({ navigation, route }) {
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-          {/* Back Button */}
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.navigate('RoleSelect')}
@@ -128,14 +123,12 @@ export default function RegisterScreen({ navigation, route }) {
             <Ionicons name="arrow-back" size={24} color="#1B1B3A" />
           </TouchableOpacity>
 
-          {/* Header Section */}
           <View style={styles.headerSection}>
-            <Text style={[styles.heading, { color: accentColor }]}>
+            <Text style={[styles.heading, { color: accentColor }]} textBreakStrategy="simple">
               {isGuardian ? 'Guardian Registration' : 'User Registration'}
             </Text>
-            <Text style={styles.subtext}>Create your account to get started</Text>
+            <Text style={styles.subtext} textBreakStrategy="simple">Create your account to get started</Text>
 
-            {/* Avatar Circle */}
             <View style={[styles.avatarCircle, { backgroundColor: accentColor }]}>
               <Ionicons
                 name={isGuardian ? 'people' : 'person-add'}
@@ -145,13 +138,9 @@ export default function RegisterScreen({ navigation, route }) {
             </View>
           </View>
 
-          {/* Role Toggle */}
           <View style={styles.roleToggle}>
             <TouchableOpacity
-              style={[
-                styles.roleButton,
-                role === 'user' && { backgroundColor: '#6B4EFF' },
-              ]}
+              style={[styles.roleButton, role === 'user' && { backgroundColor: '#6B4EFF' }]}
               onPress={() => setRole('user')}
               activeOpacity={0.8}
             >
@@ -161,15 +150,10 @@ export default function RegisterScreen({ navigation, route }) {
                 color={role === 'user' ? '#FFFFFF' : '#777777'}
                 style={styles.roleIcon}
               />
-              <Text style={role === 'user' ? styles.roleTextActive : styles.roleText}>
-                User
-              </Text>
+              <Text style={role === 'user' ? styles.roleTextActive : styles.roleText}>User</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[
-                styles.roleButton,
-                role === 'guardian' && { backgroundColor: '#1B8A5A' },
-              ]}
+              style={[styles.roleButton, role === 'guardian' && { backgroundColor: '#1B8A5A' }]}
               onPress={() => setRole('guardian')}
               activeOpacity={0.8}
             >
@@ -185,9 +169,7 @@ export default function RegisterScreen({ navigation, route }) {
             </TouchableOpacity>
           </View>
 
-          {/* Form Section */}
           <View style={styles.formSection}>
-            {/* Full Name Input */}
             <View style={styles.inputContainer}>
               <Ionicons name="person-outline" size={20} color="#AAAAAA" style={styles.inputIcon} />
               <TextInput
@@ -200,7 +182,6 @@ export default function RegisterScreen({ navigation, route }) {
               />
             </View>
 
-            {/* Email Input */}
             <View style={styles.inputContainer}>
               <Ionicons name="mail-outline" size={20} color="#AAAAAA" style={styles.inputIcon} />
               <TextInput
@@ -215,7 +196,6 @@ export default function RegisterScreen({ navigation, route }) {
               />
             </View>
 
-            {/* Password Input */}
             <View style={styles.inputContainer}>
               <Ionicons name="lock-closed-outline" size={20} color="#AAAAAA" style={styles.inputIcon} />
               <TextInput
@@ -240,7 +220,6 @@ export default function RegisterScreen({ navigation, route }) {
               </TouchableOpacity>
             </View>
 
-            {/* Guardian Email Input (only for user role) */}
             {role === 'user' && (
               <View style={styles.inputContainer}>
                 <Ionicons name="shield-outline" size={20} color="#AAAAAA" style={styles.inputIcon} />
@@ -258,13 +237,8 @@ export default function RegisterScreen({ navigation, route }) {
               </View>
             )}
 
-            {/* Register Button */}
             <TouchableOpacity
-              style={[
-                styles.button,
-                { backgroundColor: accentColor },
-                loading && styles.buttonDisabled,
-              ]}
+              style={[styles.button, { backgroundColor: accentColor }, loading && styles.buttonDisabled]}
               onPress={handleRegister}
               disabled={loading}
               activeOpacity={0.85}
@@ -272,11 +246,10 @@ export default function RegisterScreen({ navigation, route }) {
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.buttonText}>Register</Text>
+                <Text style={styles.buttonText} textBreakStrategy="simple">Register</Text>
               )}
             </TouchableOpacity>
 
-            {/* Login Link */}
             <TouchableOpacity
               onPress={() => navigation.navigate('Login', { role })}
               style={styles.loginLink}
@@ -295,129 +268,31 @@ export default function RegisterScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 28,
-    paddingTop: 16,
-    paddingBottom: 32,
-  },
-  backButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 8,
-    paddingRight: 16,
-    marginBottom: 8,
-  },
-  headerSection: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  heading: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  subtext: {
-    fontSize: 14,
-    color: '#999999',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
+  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  keyboardView: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 28, paddingTop: 16, paddingBottom: 32 },
+  backButton: { alignSelf: 'flex-start', paddingVertical: 8, paddingRight: 16, marginBottom: 8 },
+  headerSection: { alignItems: 'center', marginBottom: 28 },
+  heading: { fontSize: 24, lineHeight: 32, fontWeight: 'bold', textAlign: 'center', alignSelf: 'stretch', includeFontPadding: false, marginBottom: 6 },
+  subtext: { fontSize: 14, lineHeight: 20, color: '#999999', textAlign: 'center', alignSelf: 'stretch', includeFontPadding: false, marginBottom: 20 },
   avatarCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
+    width: 72, height: 72, borderRadius: 36, justifyContent: 'center', alignItems: 'center',
+    elevation: 3, shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.15, shadowRadius: 6,
   },
-  roleToggle: {
-    flexDirection: 'row',
-    marginBottom: 28,
-    backgroundColor: '#F4F4F7',
-    borderRadius: 14,
-    padding: 4,
-  },
-  roleButton: {
-    flex: 1,
-    flexDirection: 'row',
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roleIcon: {
-    marginRight: 6,
-  },
-  roleText: {
-    color: '#777777',
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  roleTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  formSection: {
-    flex: 1,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1.5,
-    borderBottomColor: '#EEEEEE',
-    marginBottom: 22,
-    paddingBottom: 10,
-  },
-  inputIcon: {
-    marginRight: 14,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    color: '#333333',
-    paddingVertical: 4,
-  },
-  eyeButton: {
-    padding: 6,
-  },
-  button: {
-    borderRadius: 14,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 17,
-  },
-  loginLink: {
-    paddingVertical: 8,
-  },
-  linkText: {
-    textAlign: 'center',
-    marginTop: 20,
-    color: '#999999',
-    fontSize: 14,
-  },
-  linkBold: {
-    fontWeight: '700',
-  },
+  roleToggle: { flexDirection: 'row', marginBottom: 28, backgroundColor: '#F4F4F7', borderRadius: 14, padding: 4 },
+  roleButton: { flex: 1, flexDirection: 'row', paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  roleIcon: { marginRight: 6 },
+  roleText: { color: '#777777', fontWeight: '600', fontSize: 14 },
+  roleTextActive: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
+  formSection: { flex: 1 },
+  inputContainer: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1.5, borderBottomColor: '#EEEEEE', marginBottom: 22, paddingBottom: 10 },
+  inputIcon: { marginRight: 14 },
+  input: { flex: 1, fontSize: 15, color: '#333333', paddingVertical: 4 },
+  eyeButton: { padding: 6 },
+  button: { borderRadius: 14, paddingVertical: 16, paddingHorizontal: 24, alignItems: 'center', marginTop: 8 },
+  buttonDisabled: { opacity: 0.7 },
+  buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 17, lineHeight: 24, textAlign: 'center', alignSelf: 'stretch', includeFontPadding: false },
+  loginLink: { paddingVertical: 8 },
+  linkText: { textAlign: 'center', marginTop: 20, color: '#999999', fontSize: 14, includeFontPadding: false },
+  linkBold: { fontWeight: '700' },
 });

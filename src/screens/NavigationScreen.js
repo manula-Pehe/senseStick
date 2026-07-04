@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Keyboard,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -481,16 +481,16 @@ export default function NavigationScreen({ navigation }) {
               <View style={styles.routeInfoItem}>
                 <Ionicons name="speedometer-outline" size={18} color="#6B4EFF" />
                 <View style={styles.routeInfoTextGroup}>
-                  <Text style={styles.routeInfoLabel}>Distance</Text>
-                  <Text style={styles.routeInfoValue}>{routeInfo.distanceKm} km</Text>
+                  <Text style={styles.routeInfoLabel} textBreakStrategy="simple">Distance</Text>
+                  <Text style={styles.routeInfoValue} textBreakStrategy="simple">{routeInfo.distanceKm} km</Text>
                 </View>
               </View>
               <View style={styles.routeInfoDivider} />
               <View style={styles.routeInfoItem}>
                 <Ionicons name="time-outline" size={18} color="#6B4EFF" />
                 <View style={styles.routeInfoTextGroup}>
-                  <Text style={styles.routeInfoLabel}>Est. Time</Text>
-                  <Text style={styles.routeInfoValue}>{routeInfo.durationMin} min</Text>
+                  <Text style={styles.routeInfoLabel} textBreakStrategy="simple">Est. Time</Text>
+                  <Text style={styles.routeInfoValue} textBreakStrategy="simple">{routeInfo.durationMin} min</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -513,7 +513,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   container: {
     flex: 1,
@@ -658,14 +657,18 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
   },
   routeInfoLabel: {
+    flexShrink: 1,
     color: '#999999',
     fontSize: 11,
     marginBottom: 1,
+    includeFontPadding: false,
   },
   routeInfoValue: {
+    flexShrink: 1,
     color: '#1B1B3A',
     fontSize: 15,
     fontWeight: 'bold',
+    includeFontPadding: false,
   },
   clearButton: {
     padding: 4,

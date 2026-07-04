@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -126,8 +126,8 @@ export default function LiveTrackingScreen({ navigation }) {
   };
 
   useEffect(() => {
-    if (profile) lookupLinkedUser();
-  }, [profile]);
+    if (profile?.id) lookupLinkedUser();
+  }, [profile?.id]);
 
   // Subscribe to realtime updates
   useEffect(() => {
@@ -162,7 +162,7 @@ export default function LiveTrackingScreen({ navigation }) {
     fetchHistory();
 
     const channel = supabase
-      .channel(`guardian-room-${targetUserId}`)
+      .channel(`guardian-room-${targetUserId}-${Date.now()}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'positions', filter: `user_id=eq.${targetUserId}` },
@@ -450,7 +450,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8F8FC',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
 
   /* ── Header ── */
@@ -489,7 +488,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     borderRadius: 20,
-    overflow: 'hidden',
+    overflow: 'visible',
     elevation: 4,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 3 },
@@ -520,15 +519,19 @@ const styles = StyleSheet.create({
   },
   disconnectedTitle: {
     fontSize: 20,
+    lineHeight: 28,
     fontWeight: 'bold',
     color: '#555555',
     marginTop: 16,
     marginBottom: 8,
+    alignSelf: 'stretch',
+    textAlign: 'center',
   },
   disconnectedSubtext: {
     fontSize: 14,
     color: '#777777',
     textAlign: 'center',
+    alignSelf: 'stretch',
     lineHeight: 20,
   },
 
@@ -539,6 +542,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderRadius: 20,
     padding: 20,
+    overflow: 'visible',
     elevation: 3,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -562,10 +566,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   userName: {
+    flexShrink: 1,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1B1B3A',
     marginBottom: 4,
+    includeFontPadding: false,
   },
   statusRow: {
     flexDirection: 'row',
@@ -579,9 +585,11 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   statusText: {
+    flexShrink: 1,
     color: '#1B8A5A',
     fontSize: 13,
     fontWeight: '600',
+    includeFontPadding: false,
   },
   divider: {
     height: 1,
@@ -602,6 +610,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#555555',
     lineHeight: 20,
+    includeFontPadding: false,
   },
   detailTextStale: {
     flex: 1,
@@ -609,11 +618,13 @@ const styles = StyleSheet.create({
     color: '#E67E22',
     fontWeight: '600',
     lineHeight: 20,
+    includeFontPadding: false,
   },
   refreshButton: {
     backgroundColor: '#1B8A5A',
     borderRadius: 14,
     paddingVertical: 15,
+    paddingHorizontal: 24,
     alignItems: 'center',
     marginTop: 8,
   },
@@ -621,6 +632,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+    alignSelf: 'stretch',
   },
 
   /* ── Location History ── */
@@ -630,6 +644,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 20,
+    overflow: 'visible',
     elevation: 3,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -701,6 +716,7 @@ const styles = StyleSheet.create({
     padding: 32,
     alignItems: 'center',
     width: '100%',
+    overflow: 'visible',
     elevation: 3,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -709,15 +725,19 @@ const styles = StyleSheet.create({
   },
   noUserTitle: {
     fontSize: 18,
+    lineHeight: 26,
     fontWeight: 'bold',
     color: '#1B1B3A',
     marginTop: 16,
     marginBottom: 8,
+    alignSelf: 'stretch',
+    textAlign: 'center',
   },
   noUserSubtext: {
     fontSize: 14,
     color: '#999999',
     textAlign: 'center',
+    alignSelf: 'stretch',
     lineHeight: 20,
     marginBottom: 20,
   },
@@ -732,5 +752,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '600',
     fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    alignSelf: 'stretch',
   },
 });

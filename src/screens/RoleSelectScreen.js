@@ -1,4 +1,5 @@
-import { Platform, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function RoleSelectScreen({ navigation }) {
@@ -10,14 +11,11 @@ export default function RoleSelectScreen({ navigation }) {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <View style={styles.container}>
-        {/* Top spacer for visual balance */}
-        <View style={styles.topSpacer} />
-
         {/* Header */}
         <View style={styles.headerSection}>
-          <Text style={styles.welcomeLabel}>Welcome to</Text>
-          <Text style={styles.appName}>Sense Stick</Text>
-          <Text style={styles.subtext}>Please select your role to continue</Text>
+          <Text style={styles.welcomeLabel} textBreakStrategy="simple">Welcome to</Text>
+          <Text style={styles.appName} textBreakStrategy="simple">Sense Stick</Text>
+          <Text style={styles.subtext} textBreakStrategy="simple">Please select your role to continue</Text>
         </View>
 
         {/* Cards */}
@@ -57,11 +55,6 @@ export default function RoleSelectScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         </View>
-
-        {/* Footer */}
-        <View style={styles.footerSection}>
-          <Text style={styles.footerText}>You can change this later in settings</Text>
-        </View>
       </View>
     </SafeAreaView>
   );
@@ -71,14 +64,11 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   container: {
     flex: 1,
     paddingHorizontal: 28,
-  },
-  topSpacer: {
-    flex: 1.2,
+    justifyContent: 'center',
   },
   headerSection: {
     alignItems: 'center',
@@ -86,21 +76,30 @@ const styles = StyleSheet.create({
   },
   welcomeLabel: {
     fontSize: 18,
+    lineHeight: 24,
     color: '#555555',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 4,
   },
   appName: {
     fontSize: 30,
+    lineHeight: 38,
     fontWeight: 'bold',
     color: '#1B1B3A',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 12,
   },
   subtext: {
     fontSize: 15,
+    lineHeight: 22,
     color: '#999999',
     textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
   },
   cardsSection: {
     marginBottom: 12,
@@ -117,7 +116,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   userCard: {
-    backgroundColor: '#7B5EBF',
+    backgroundColor: '#6B4EFF',
   },
   guardianCard: {
     backgroundColor: '#F5F5F8',
@@ -161,6 +160,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 24,
     fontWeight: 'bold',
+    includeFontPadding: false,
   },
   cardSubLabel: {
     color: 'rgba(255,255,255,0.6)',
@@ -171,15 +171,6 @@ const styles = StyleSheet.create({
     color: '#1B1B3A',
     fontSize: 24,
     fontWeight: 'bold',
-  },
-  footerSection: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    paddingBottom: 32,
-  },
-  footerText: {
-    color: '#BBBBBB',
-    fontSize: 13,
-    textAlign: 'center',
+    includeFontPadding: false,
   },
 });

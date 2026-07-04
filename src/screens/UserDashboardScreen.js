@@ -1,9 +1,9 @@
 // src/screens/UserDashboardScreen.js
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Alert,
   Platform,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -50,7 +50,7 @@ export default function UserDashboardScreen({ navigation }) {
         >
           <Ionicons name="log-out-outline" size={24} color="#1B1B3A" />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle}>User Dashboard</Text>
+        <Text style={styles.topBarTitle} textBreakStrategy="simple">User Dashboard</Text>
         <TouchableOpacity
           style={styles.topBarIcon}
           onPress={() => Alert.alert('Coming Soon', 'Notifications will be available in a future update.')}
@@ -78,7 +78,7 @@ export default function UserDashboardScreen({ navigation }) {
               <Text style={styles.statusLabel}>Stick Status</Text>
               <View style={styles.statusRow}>
                 <View style={[styles.dot, profile?.connection_status === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
-                <Text style={styles.statusValue}>
+                <Text style={styles.statusValue} textBreakStrategy="simple">
                   {profile?.connection_status === 'disconnected' ? 'Disconnected' : 'Connected'}
                 </Text>
               </View>
@@ -109,7 +109,7 @@ export default function UserDashboardScreen({ navigation }) {
               </View>
             </View>
             <Text style={styles.infoLabel}>Battery</Text>
-            <Text style={[styles.infoValue, profile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]}>
+            <Text style={[styles.infoValue, profile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]} textBreakStrategy="simple">
               {profile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
             </Text>
           </View>
@@ -123,7 +123,7 @@ export default function UserDashboardScreen({ navigation }) {
             <Text style={styles.infoLabel}>GPS</Text>
             <View style={styles.gpsActiveRow}>
               <View style={[styles.gpsDot, profile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
-              <Text style={styles.infoValue}>
+              <Text style={styles.infoValue} textBreakStrategy="simple">
                 {profile?.connection_status === 'disconnected' ? 'Unavailable' : 'Active'}
               </Text>
             </View>
@@ -159,7 +159,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8F8FC',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
 
   /* ── Top Bar ── */
@@ -184,9 +183,12 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   topBarTitle: {
+    flexShrink: 1,
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: 'bold',
     color: '#1B1B3A',
+    includeFontPadding: false,
   },
 
   /* ── Scroll ── */
@@ -201,7 +203,9 @@ const styles = StyleSheet.create({
   /* ── Welcome ── */
   welcome: {
     fontSize: 16,
+    lineHeight: 24,
     color: '#777777',
+    includeFontPadding: false,
     marginBottom: 20,
   },
 
@@ -228,6 +232,8 @@ const styles = StyleSheet.create({
   statusLabel: {
     color: 'rgba(255,255,255,0.7)',
     fontSize: 14,
+    lineHeight: 20,
+    includeFontPadding: false,
     marginBottom: 8,
   },
   statusRow: {
@@ -242,9 +248,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   statusValue: {
+    flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 18,
+    lineHeight: 26,
     fontWeight: '700',
+    includeFontPadding: false,
   },
   statusIconArea: {
     marginLeft: 16,
@@ -275,6 +284,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '500',
+    includeFontPadding: false,
   },
 
   /* ── Info Cards ── */
@@ -307,12 +317,17 @@ const styles = StyleSheet.create({
   infoLabel: {
     color: '#999999',
     fontSize: 13,
+    lineHeight: 18,
+    includeFontPadding: false,
     marginBottom: 4,
   },
   infoValue: {
+    flexShrink: 1,
     color: '#1B1B3A',
     fontSize: 20,
+    lineHeight: 28,
     fontWeight: 'bold',
+    includeFontPadding: false,
   },
   gpsActiveRow: {
     flexDirection: 'row',
@@ -329,8 +344,10 @@ const styles = StyleSheet.create({
   /* ── Quick Actions ── */
   sectionTitle: {
     fontSize: 17,
+    lineHeight: 24,
     fontWeight: '700',
     color: '#1B1B3A',
+    includeFontPadding: false,
     marginBottom: 14,
   },
   actionsRow: {
@@ -362,5 +379,9 @@ const styles = StyleSheet.create({
     color: '#1B1B3A',
     fontWeight: '600',
     fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
   },
 });

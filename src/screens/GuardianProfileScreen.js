@@ -1,6 +1,6 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Platform,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
@@ -51,8 +51,8 @@ export default function GuardianProfileScreen({ navigation }) {
           <View style={styles.avatarCircle}>
             <Ionicons name="person" size={50} color="#FFFFFF" />
           </View>
-          <Text style={styles.nameText}>{profile?.full_name || 'Guardian'}</Text>
-          <Text style={styles.emailText}>{profile?.email}</Text>
+          <Text style={styles.nameText} textBreakStrategy="simple">{profile?.full_name || 'Guardian'}</Text>
+          <Text style={styles.emailText} textBreakStrategy="simple">{profile?.email}</Text>
         </View>
 
         {/* Info Card */}
@@ -65,8 +65,8 @@ export default function GuardianProfileScreen({ navigation }) {
             <>
               <View style={styles.divider} />
               <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Linked User:</Text>
-                <Text style={styles.infoValue}>{linkedUserName || profile?.linked_guardian_id}</Text>
+                <Text style={styles.infoLabel} textBreakStrategy="simple">Linked User:</Text>
+                <Text style={styles.infoValue} textBreakStrategy="simple">{linkedUserName || profile?.linked_guardian_id}</Text>
               </View>
             </>
           ) : null}
@@ -91,7 +91,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8F8FC',
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
   topBar: {
     alignItems: 'center',
@@ -102,6 +101,7 @@ const styles = StyleSheet.create({
   },
   topBarTitle: {
     fontSize: 18,
+    lineHeight: 24,
     fontWeight: 'bold',
     color: '#1B1B3A',
   },
@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
+    overflow: 'visible',
     elevation: 3,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -130,18 +131,27 @@ const styles = StyleSheet.create({
   },
   nameText: {
     fontSize: 22,
+    lineHeight: 30,
     fontWeight: 'bold',
     color: '#1B1B3A',
+    textAlign: 'center',
+    alignSelf: 'stretch',
+    includeFontPadding: false,
     marginBottom: 4,
   },
   emailText: {
     fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    alignSelf: 'stretch',
     color: '#999999',
+    includeFontPadding: false,
   },
   infoCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
+    overflow: 'visible',
     elevation: 2,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -155,14 +165,20 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   infoLabel: {
+    flexShrink: 1,
     fontSize: 15,
+    lineHeight: 22,
     color: '#777777',
     fontWeight: '500',
+    includeFontPadding: false,
   },
   infoValue: {
+    flexShrink: 1,
     fontSize: 15,
+    lineHeight: 22,
     color: '#1B1B3A',
     fontWeight: '600',
+    includeFontPadding: false,
   },
   divider: {
     height: 1,
@@ -176,12 +192,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#E74C3C',
     borderRadius: 14,
     paddingVertical: 16,
+    paddingHorizontal: 24,
     alignItems: 'center',
     marginBottom: 30,
   },
   logoutButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
+    lineHeight: 24,
     fontWeight: '700',
+    textAlign: 'center',
+    alignSelf: 'stretch',
   },
 });
