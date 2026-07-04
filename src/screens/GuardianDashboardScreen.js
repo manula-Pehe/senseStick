@@ -92,7 +92,9 @@ export default function GuardianDashboardScreen({ navigation }) {
               </Text>
               <View style={styles.statusRow}>
                 <View style={[styles.onlineDot, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
-                <Text style={styles.statusValue} textBreakStrategy="simple">{linkedUserProfile?.connection_status === 'disconnected' ? 'Offline' : 'Online'}</Text>
+                <View style={styles.statusValueWrapper}>
+                  <Text style={styles.statusValue} textBreakStrategy="simple">{linkedUserProfile?.connection_status === 'disconnected' ? 'Offline' : 'Online'}</Text>
+                </View>
               </View>
             </View>
             <View style={styles.avatarCircle}>
@@ -135,9 +137,11 @@ export default function GuardianDashboardScreen({ navigation }) {
               <View style={[styles.infoIconCircle, linkedUserProfile?.connection_status === 'disconnected' ? { backgroundColor: '#F5F5F5' } : { backgroundColor: '#E8F5E9' }]}>
                 <Ionicons name={linkedUserProfile?.connection_status === 'disconnected' ? "battery-dead-outline" : "battery-half-outline"} size={16} color={linkedUserProfile?.connection_status === 'disconnected' ? "#999999" : "#2E7D32"} />
               </View>
-              <Text style={[styles.infoValue, linkedUserProfile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]}>
-                {linkedUserProfile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
-              </Text>
+              <View style={styles.infoValueWrapper}>
+                <Text style={[styles.infoValue, linkedUserProfile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]}>
+                  {linkedUserProfile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -195,12 +199,13 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   topBarTitle: {
-    flexShrink: 1,
+    flex: 1,
     fontSize: 18,
     lineHeight: 24,
     fontWeight: 'bold',
     color: '#1B1B3A',
     includeFontPadding: false,
+    textAlign: 'center',
   },
 
   /* ── Scroll ── */
@@ -260,8 +265,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#4ADE80',
     marginRight: 8,
   },
+  statusValueWrapper: {
+    minWidth: 100,
+  },
   statusValue: {
-    flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 15,
     lineHeight: 22,
@@ -387,8 +394,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 8,
   },
+  infoValueWrapper: {
+    minWidth: 90,
+  },
   infoValue: {
-    flexShrink: 1,
     color: '#1B1B3A',
     fontSize: 18,
     lineHeight: 26,

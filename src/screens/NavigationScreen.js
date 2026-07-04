@@ -533,9 +533,11 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   headerTitle: {
+    flex: 1,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1B1B3A',
+    textAlign: 'center',
   },
   headerSpacer: {
     width: 36,
@@ -664,7 +666,7 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   routeInfoValue: {
-    flexShrink: 1,
+    minWidth: 80,
     color: '#1B1B3A',
     fontSize: 15,
     fontWeight: 'bold',

@@ -78,9 +78,11 @@ export default function UserDashboardScreen({ navigation }) {
               <Text style={styles.statusLabel}>Stick Status</Text>
               <View style={styles.statusRow}>
                 <View style={[styles.dot, profile?.connection_status === 'disconnected' && { backgroundColor: '#FFFFFF', opacity: 0.8 }]} />
-                <Text style={styles.statusValue} textBreakStrategy="simple">
-                  {profile?.connection_status === 'disconnected' ? 'Disconnected' : 'Connected'}
-                </Text>
+                <View style={styles.statusValueWrapper}>
+                  <Text style={styles.statusValue} textBreakStrategy="simple">
+                    {profile?.connection_status === 'disconnected' ? 'Disconnected' : 'Connected'}
+                  </Text>
+                </View>
               </View>
             </View>
             <View style={styles.statusIconArea}>
@@ -109,9 +111,11 @@ export default function UserDashboardScreen({ navigation }) {
               </View>
             </View>
             <Text style={styles.infoLabel}>Battery</Text>
-            <Text style={[styles.infoValue, profile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]} textBreakStrategy="simple">
-              {profile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
-            </Text>
+            <View style={styles.infoValueWrapper}>
+              <Text style={[styles.infoValue, profile?.connection_status === 'disconnected' && { color: '#999999', fontSize: 16 }]} textBreakStrategy="simple">
+                {profile?.connection_status === 'disconnected' ? 'Unavailable' : '80%'}
+              </Text>
+            </View>
           </View>
 
           <View style={styles.infoCard}>
@@ -123,9 +127,11 @@ export default function UserDashboardScreen({ navigation }) {
             <Text style={styles.infoLabel}>GPS</Text>
             <View style={styles.gpsActiveRow}>
               <View style={[styles.gpsDot, profile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
-              <Text style={styles.infoValue} textBreakStrategy="simple">
-                {profile?.connection_status === 'disconnected' ? 'Unavailable' : 'Active'}
-              </Text>
+              <View style={styles.infoValueWrapper}>
+                <Text style={styles.infoValue} textBreakStrategy="simple">
+                  {profile?.connection_status === 'disconnected' ? 'Unavailable' : 'Active'}
+                </Text>
+              </View>
             </View>
           </View>
         </View>
@@ -183,12 +189,13 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   topBarTitle: {
-    flexShrink: 1,
+    flex: 1,
     fontSize: 18,
     lineHeight: 24,
     fontWeight: 'bold',
     color: '#1B1B3A',
     includeFontPadding: false,
+    textAlign: 'center',
   },
 
   /* ── Scroll ── */
@@ -247,8 +254,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#4ADE80',
     marginRight: 8,
   },
+  statusValueWrapper: {
+    minWidth: 110,
+  },
   statusValue: {
-    flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 18,
     lineHeight: 26,
@@ -321,8 +330,10 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     marginBottom: 4,
   },
+  infoValueWrapper: {
+    minWidth: 90,
+  },
   infoValue: {
-    flexShrink: 1,
     color: '#1B1B3A',
     fontSize: 20,
     lineHeight: 28,

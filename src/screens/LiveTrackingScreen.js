@@ -353,9 +353,11 @@ export default function LiveTrackingScreen({ navigation }) {
                 <Text style={styles.userName}>{userName}</Text>
                 <View style={styles.statusRow}>
                   <View style={[styles.onlineDot, linkedUserProfile?.connection_status === 'disconnected' && { backgroundColor: '#E74C3C' }]} />
-                  <Text style={[styles.statusText, linkedUserProfile?.connection_status === 'disconnected' && { color: '#E74C3C' }]}>
-                    {linkedUserProfile?.connection_status === 'connected' ? 'Online' : 'Offline'}
-                  </Text>
+                  <View style={styles.statusTextWrapper}>
+                    <Text style={[styles.statusText, linkedUserProfile?.connection_status === 'disconnected' && { color: '#E74C3C' }]}>
+                      {linkedUserProfile?.connection_status === 'connected' ? 'Online' : 'Offline'}
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
@@ -466,9 +468,11 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   headerTitle: {
+    flex: 1,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1B1B3A',
+    textAlign: 'center',
   },
   headerSpacer: {
     width: 36,
@@ -584,8 +588,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#4ADE80',
     marginRight: 6,
   },
+  statusTextWrapper: {
+    minWidth: 100,
+  },
   statusText: {
-    flexShrink: 1,
     color: '#1B8A5A',
     fontSize: 13,
     fontWeight: '600',
